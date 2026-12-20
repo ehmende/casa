@@ -1178,7 +1178,7 @@ function drawer(on){
     const ini = user && user.email ? user.email[0].toUpperCase() : "P";
     setAv($("drAv"), "pessoal", ini); $("drNome").textContent = "Olá!";
     $("swl").innerHTML = [["conjunta","C","Conta conjunta","Partilhada com a Margarida"],["pessoal",ini,"Conta pessoal","Só tu vês"]].map(([k,i,n,t]) => { const ac = !SEC.includes(tab) && space === k; return `<button class="acc ${ac ? "on" : ""}" data-sp="${k}">${avSpan(k,i)}<span>${n}<small>${t}</small></span>${ac ? '<span class="ck">✓</span>' : ""}</button>`; }).join("");
-    $("fotoBtns").innerHTML = ["pessoal","conjunta"].map(k => `<div class="fr"><button class="fl" data-foto="${k}">📷 ${perfis[k] ? "Mudar" : "Pôr"} foto ${k === "pessoal" ? "pessoal" : "conjunta"}</button>${perfis[k] ? `<button class="fl x" data-fotodel="${k}">Remover</button>` : ""}</div>`).join("");
+    $("fotoBtns").innerHTML = !MOSTRA_BTN_FOTO ? "" : ["pessoal","conjunta"].map(k => `<div class="fr"><button class="fl" data-foto="${k}">📷 ${perfis[k] ? "Mudar" : "Pôr"} foto ${k === "pessoal" ? "pessoal" : "conjunta"}</button>${perfis[k] ? `<button class="fl x" data-fotodel="${k}">Remover</button>` : ""}</div>`).join("");
     $("swu").textContent = user ? user.email : "";
     $("goAtivos").classList.toggle("on", tab === "ativos"); $("goCartao").classList.toggle("on", tab === "cartao"); $("goSalario").classList.toggle("on", tab === "salario");
     document.querySelector('[data-go="resumo"]').classList.toggle("on", !SEC.includes(tab));
@@ -1186,6 +1186,7 @@ function drawer(on){
   d.classList.toggle("on", on); $("scrim").classList.toggle("on", on); d.setAttribute("aria-hidden", on ? "false" : "true");
   if (on) setTimeout(() => d.querySelector("button").focus(), 50);
 }
+const MOSTRA_BTN_FOTO = false; // pôr true para voltar a mostrar as opções de mudar foto
 let fotoK = null;
 function reduzFoto(f){
   return new Promise((ok,ko) => {
