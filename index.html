@@ -225,6 +225,7 @@ svg text{fill:var(--mut);font-size:9px}
   </section>
 
   <section id="t-salario" hidden>
+    <div class="seg" id="saSeg"><button data-sc="0">Só salário</button><button data-sc="1">Com cartão refeição</button></div>
     <div class="panel"><div class="mut" id="saSub" style="font-size:13px"></div><div class="hero" id="saHero"></div><div class="delta" id="saDelta"></div><div class="stats" id="saStats"></div></div>
     <h2>O que os números dizem</h2>
     <div class="panel ins" id="saIns"></div>
@@ -619,27 +620,31 @@ function contribBox(raw){
 <div class="row" style="margin-top:10px"><div>Custo líquido da casa<small>despesas menos apoios e devoluções, desde o início</small></div><div class="v">${eur(custoTot)}</div></div>
 ${ks.length ? `<div class="row"><div>Média mensal (meses completos)<small>para contribuírem ao mesmo ritmo, ${eur(media/2)} cada por mês</small></div><div class="v">${eur(media)}</div></div>` : ""}`;
 }
+let saCartao = store.get("casa.salCartao") === "1";
 function salarioVista(){
   if (tab !== "salario") return;
+  [...$("saSeg").children].forEach(b => b.classList.toggle("on", (b.dataset.sc === "1") === saCartao));
   const P = rows.filter(r => r.conta === "pessoal" && r.sentido === "entrada");
   const S = P.filter(r => r.categoria === "Salário"), I = P.filter(r => r.categoria === "Reembolso" && /irs/i.test(r.item || ""));
-  const ts = soma(S), ti = soma(I), tt = ts + ti;
+  const C = saCartao ? P.filter(r => r.categoria === SUBS && r.meio === MEAL) : [];
+  const ts = soma(S), ti = soma(I), tc = soma(C), tt = ts + ti + tc;
   const meses = [...new Set(S.map(r => r.data.slice(0,7)))].sort(), n = meses.length;
   $("saSub").textContent = n ? `${n} meses de ordenado · ${mesCurto(meses[0])} a ${mesCurto(meses[n-1])}` : "Salário";
   $("saHero").textContent = eur(tt);
-  $("saDelta").innerHTML = n ? `<span class="mut">recebido em ordenados${ti ? " e reembolso de IRS" : ""}</span>` : '<span class="mut">Ainda não há salários registados.</span>';
+  $("saDelta").innerHTML = n ? `<span class="mut">recebido em ordenados${ti ? ", reembolso de IRS" : ""}${tc ? " e cartão refeição" : ""}</span>` : '<span class="mut">Ainda não há salários registados.</span>';
   $("saStats").hidden = !n;
-  $("saStats").innerHTML = n ? `<div><b>${eur(ts)}</b><span>ordenados</span></div><div><b>${eur(ti)}</b><span>IRS</span></div><div><b>${eur(tt/n)}</b><span>média por mês</span></div>` : "";
+  $("saStats").innerHTML = n ? `<div><b>${eur(ts)}</b><span>ordenados</span></div><div><b>${eur(ti)}</b><span>IRS</span></div>${saCartao ? `<div><b>${eur(tc)}</b><span>cartão refeição</span></div>` : ""}<div><b>${eur(tt/n)}</b><span>média por mês</span></div>` : "";
   const ins = [];
   if (n){
     ins.push({h:`Média de ${eur(ts/n)} por mês só em ordenados`, p:`${n} meses de ordenado, ${eur(ts)} no total.`});
-    if (ti) ins.push({tone:"good", h:`Com o IRS, a média sobe para ${eur(tt/n)} por mês`, p:`Reembolso de ${eur(ti)} em ${fmtDia(I[0].data)}.`});
+    if (ti) ins.push({tone:"good", h:`Com o IRS, a média sobe para ${eur((ts+ti)/n)} por mês`, p:`Reembolso de ${eur(ti)} em ${fmtDia(I[0].data)}.`});
+    if (tc) ins.push({tone:"good", h:`Com o cartão refeição, a média é ${eur(tt/n)} por mês`, p:`${C.length} carregamentos, ${eur(tc)} no total.`});
     const pm = {}; S.forEach(r => { const m = r.data.slice(0,7); pm[m] = (pm[m]||0) + num(r); });
     const mx = ordena(pm)[0];
     if (mx) ins.push({h:`O mês com mais ordenado foi ${mesCurto(mx[0])}: ${eur(mx[1])}`, p:"Sem contar o reembolso de IRS."});
   }
   $("saIns").innerHTML = ins.length ? ins.map(i => `<div class="in"><span class="g ${i.tone||""}">${i.tone === "good" ? "✓" : "●"}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`).join("") : '<div class="empty">Sem dados ainda.</div>';
-  const all = [...S, ...I];
+  const all = [...S, ...I, ...C];
   if (all.length){
     const ks = all.map(r => r.data.slice(0,7)).sort(), a = mi(ks[0]), z = Math.max(mi(ks[ks.length-1]), mi(agoraYM()));
     const it = [];
@@ -647,8 +652,9 @@ function salarioVista(){
     $("saChart").innerHTML = colSvg(it,null);
   } else $("saChart").innerHTML = '<div class="empty">Sem dados.</div>';
   const ord = [...all].sort((x,y) => y.data.localeCompare(x.data));
-  $("saLista").innerHTML = ord.length ? ord.map(r => `<div class="row"><div>${esc(r.item || r.categoria)}<small>${fmtDia(r.data)} ${r.data.slice(0,4)} · ${esc(r.categoria)}</small></div><div class="v good">+${eur(num(r))}</div></div>`).join("") : '<div class="empty">Sem recebimentos.</div>';
+  $("saLista").innerHTML = ord.length ? ord.map(r => `<div class="row"><div>${esc(r.categoria === SUBS ? "Carregamento do cartão refeição" : (r.item || r.categoria))}<small>${fmtDia(r.data)} ${r.data.slice(0,4)} · ${esc(r.categoria)}</small></div><div class="v good">+${eur(num(r))}</div></div>`).join("") : '<div class="empty">Sem recebimentos.</div>';
 }
+$("saSeg").onclick = e => { const b = e.target.closest("[data-sc]"); if (!b) return; saCartao = b.dataset.sc === "1"; store.set("casa.salCartao", saCartao ? "1" : "0"); salarioVista(); };
 const agoraYM = () => hoje().slice(0,7);
 function cartaoVista(){
   if (tab !== "cartao") return;
