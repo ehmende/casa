@@ -685,9 +685,10 @@ function fixos(allSai){
   const ag = hoje().slice(0,7), ex = ["Supermercado","Restaurantes e takeaway","Roupa","Viagens","Transportes","Outros","Transferências MB Way","Traquinices","Natal","Lazer"], g = {};
   allSai.filter(r => !ex.includes(r.categoria) && r.data.slice(0,7) < ag).forEach(r => {
     const k = norm(r.loja || r.item || r.categoria); if (!k) return;
-    const o = g[k] || (g[k] = {nome:r.loja || r.item || r.categoria, m:{}}), m = r.data.slice(0,7); o.m[m] = (o.m[m]||0) + num(r);
+    const o = g[k] || (g[k] = {nome:r.loja || r.item || r.categoria, m:{}}), m = r.data.slice(0,7); o.m[m] = (o.m[m]||0) + num(r); if (r.categoria === "Renda") o.renda = true;
   });
   return Object.values(g).map(o => {
+    if (o.renda){ const ks = Object.keys(o.m).sort(), span = mi(ks[ks.length-1]) - mi(ks[0]) + 1; return {nome:o.nome, n:span, mensal:Object.values(o.m).reduce((a,x) => a+x,0)/span, cv:0}; }
     const v = Object.values(o.m), n = v.length, mu = v.reduce((a,x) => a+x,0)/n, sd = Math.sqrt(v.reduce((a,x) => a+(x-mu)*(x-mu),0)/n);
     return {nome:o.nome, n, mensal:mu, cv:mu ? sd/mu : 9};
   }).filter(o => o.n >= 3 && o.cv < .45 && o.mensal >= 5).sort((a,b) => b.mensal - a.mensal);
