@@ -844,7 +844,10 @@ function relatorio(all,orcMap){
   $("relBox").innerHTML = h;
   $("relShare").onclick = async () => { try { if (navigator.share){ await navigator.share({text:txt}); return; } } catch(e){ return; } try { await navigator.clipboard.writeText(txt); $("relShare").textContent = "Copiado"; } catch(e){ prompt("Copia o resumo:", txt); } };
 }
+const SEM_METAS = ["0e37b085-4016-4046-bdc6-e5a56cf832c7"];
+const semMetas = () => space === "pessoal" && !!user && SEM_METAS.includes(user.id);
 function render(){
+  { const nm = document.querySelector('#nav [data-t="metas"]'); if (nm) nm.hidden = semMetas(); if (tab === "metas" && semMetas()){ setTab("resumo"); return; } }
   const ini = user && user.email ? user.email[0].toUpperCase() : "P", noAt = tab === "ativos", ct = tab === "cartao", sa = tab === "salario", ca = tab === "casal";
   document.documentElement.dataset.space = noAt || ct || sa ? "pessoal" : ca ? "conjunta" : space;
   $("chipNome").textContent = tab === "rel" ? "Relatório do mês" : noAt ? "Ativos" : ct ? "Cartão refeição" : sa ? "Salário" : ca ? "Casal" : tab === "cat" ? (catSel || lojaSel) : space === "conjunta" ? "Conta conjunta" : "Conta pessoal";
@@ -861,7 +864,7 @@ function render(){
   const dn = Number(hoje().slice(8));
   const prev = allSai.filter(r => r.data.startsWith(shift(ym,-1)));
   const prevCmp = isNow ? prev.filter(r => Number(r.data.slice(8)) <= dn) : prev;
-  const orcMap = {}; orcs.filter(o => o.conta === space).forEach(o => orcMap[o.categoria] = Number(o.valor));
+  const orcMap = {}; if (!semMetas()) orcs.filter(o => o.conta === space).forEach(o => orcMap[o.categoria] = Number(o.valor));
   if (per === "mes") resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap); else resumoP(all); resumoVis(all,orcMap); extraResumo(all); alertas(all,orcMap); relatorio(all,orcMap); casalVista(); compras(sai,allSai); contribBox(raw); metas(sai,all,orcMap); movimentos(raw.filter(r => r.data.startsWith(ym) && r.categoria !== SUBS)); catVista(all,orcMap); cartaoVista(); salarioVista(); ativosVista(); pendentes();
 }
 function resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap){
