@@ -281,13 +281,6 @@ section:not([hidden]){animation:fi .22s ease-out}
     <div class="panel" id="csCats"></div>
     <h2>Quem paga o quê</h2>
     <div class="panel" id="csPay"></div>
-    <h2>Quanto cada um deve enviar</h2>
-    <div class="panel sim">
-      <div class="two"><div><label for="csH">Empregada: horas por semana</label><input id="csH" inputmode="decimal"></div><div><label for="csPr">Preço por hora (€)</label><input id="csPr" inputmode="decimal"></div></div>
-      <div class="two"><div><label for="csG">Parte do Guilherme (%)</label><input id="csG" inputmode="decimal"></div><div><label for="csF">Folga para imprevistos (%)</label><input id="csF" inputmode="decimal"></div></div>
-      <div id="csRes" class="simres"></div>
-    </div>
-    <div class="sub2" style="margin-top:8px">Só entra a conta conjunta. Os gastos pessoais de cada um ficam de fora. Horas e preço são exemplos: muda para os valores reais. Para a empregada não pesar, põe 0 horas.</div>
   </section>
 
   <section id="t-ativos" hidden>
@@ -649,11 +642,29 @@ function fixos(allSai){
     return {nome:o.nome, n, mensal:mu, cv:mu ? sd/mu : 9};
   }).filter(o => o.n >= 3 && o.cv < .45 && o.mensal >= 5).sort((a,b) => b.mensal - a.mensal);
 }
+
+function mesAtual(all){
+  const ag = hoje().slice(0,7), dia = +hoje().slice(8,10), dm = new Date(+ag.slice(0,4), +ag.slice(5,7), 0).getDate();
+  const sai = all.filter(isSaida), cur = sai.filter(r => r.data.slice(0,7) === ag);
+  if (!cur.length) return "";
+  const gasto = soma(cur), prev = [1,2,3].map(i => shift(ag,-i)), pv = prev.map(m => soma(sai.filter(r => r.data.slice(0,7) === m))).filter(v => v > 0);
+  const media = pv.length ? pv.reduce((x,y) => x+y,0)/pv.length : 0, prev1 = shift(ag,-1);
+  const prev1T = soma(sai.filter(r => r.data.slice(0,7) === prev1));
+  const prevAteHoje = soma(sai.filter(r => r.data.slice(0,7) === prev1 && +r.data.slice(8,10) <= dia));
+  const fut = soma(cur) / Math.max(dia,1) * dm, prev_ = media ? (fut - media)/media*100 : 0;
+  let h = `<h2>Este mês</h2><div class="panel"><div class="row"><div>Gasto até hoje<small>dia ${dia} de ${dm}</small></div><div class="v">${eur(gasto)}</div></div>`;
+  if (dia >= 5 && media) h += `<div class="row"><div>Previsão para o fim do mês<small>ao ritmo atual · média dos meses anteriores ${eur(media)}</small></div><div class="v ${fut > media*1.1 ? "bad" : fut < media*.9 ? "good" : ""}">${eur(fut)}</div></div>`;
+  if (prevAteHoje > 0){ const d = gasto - prevAteHoje; h += `<div class="row"><div>Face ao mês passado, à mesma data<small>${eur(prevAteHoje)} até ao dia ${dia}</small></div><div class="v ${d > 0 ? "bad" : "good"}">${d > 0 ? "+" : "−"}${eur(Math.abs(d))}</div></div>`; }
+  const cc = por(cur,"categoria"), cp = por(sai.filter(r => r.data.slice(0,7) === prev1),"categoria");
+  const dif = Object.keys(cc).map(k => [k, cc[k] - (cp[k]||0)]).filter(x => Math.abs(x[1]) >= 20 && prev1T > 0).sort((x,y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0,3);
+  if (dif.length) h += `<div class="sub2" style="margin:10px 0 2px">Maiores diferenças por categoria face ao mês passado (completo)</div>` + dif.map(([k,v]) => `<div class="row"><div>${esc(k)}</div><div class="v ${v > 0 ? "bad" : "good"}">${v > 0 ? "+" : "−"}${eur(Math.abs(v))}</div></div>`).join("");
+  return h + "</div>";
+}
 function extraResumo(all){
   const [a,z] = faixa(), rs = all.filter(r => { const m = r.data.slice(0,7); return m >= a && m <= z; });
   const sai = rs.filter(isSaida), ent = rs.filter(r => !isSaida(r));
   if (!sai.length){ $("extra").innerHTML = ""; return; }
-  const tot = soma(sai); let h = "";
+  const tot = soma(sai); let h = mesAtual(all);
   const lj = {}; sai.forEach(r => { if (!r.loja) return; const o = lj[r.loja] || (lj[r.loja] = {v:0,d:new Set()}); o.v += num(r); o.d.add(r.data); });
   const top = Object.entries(lj).sort((x,y) => y[1].v - x[1].v).slice(0,6);
   if (top.length) h += `<h2>Onde gastas mais</h2><div class="panel">${top.map(([n,o]) => `<button class="tap row" data-lj="${esc(n)}"><span>${esc(n)}<small>${o.d.size} ${o.d.size === 1 ? "dia" : "dias"} · ${pct(o.v,tot)}% do total</small></span><span class="v">${eur(o.v)}</span></button>`).join("")}</div>`;
@@ -686,7 +697,7 @@ function casalVista(){
   if (tab !== "casal") return;
   [...$("csSeg").children].forEach(b => b.classList.toggle("on", b.dataset.cp === csP));
   const J = rows.filter(r => r.conta === "conjunta"), all = J.filter(r => !neutro(r)), ms = mesesCasal(all), n = ms.length;
-  if (!n){ ["csHero","csDelta","csStats","csCats","csPay"].forEach(i => $(i).innerHTML = ""); $("csSub").textContent = ""; $("csIns").innerHTML = '<div class="empty">Ainda não há dados da conta conjunta neste período.</div>'; csBase = 0; casalSim(); return; }
+  if (!n){ ["csHero","csDelta","csStats","csCats","csPay"].forEach(i => $(i).innerHTML = ""); $("csSub").textContent = ""; $("csIns").innerHTML = '<div class="empty">Ainda não há dados da conta conjunta neste período.</div>'; csBase = 0; return; }
   const set = new Set(ms), inP = r => set.has(r.data.slice(0,7)), apC = csP === "novo" ? [APOIO] : [APOIO, DEVREN];
   const sai = all.filter(r => isSaida(r) && inP(r)), apo = all.filter(r => !isSaida(r) && apC.includes(r.categoria) && inP(r));
   const bruto = soma(sai), ap = soma(apo), cat = por(sai,"categoria"), rendaT = cat["Renda"]||0, casaT = cat["Casa"]||0;
@@ -722,24 +733,7 @@ function casalVista(){
   all.forEach(r => { const o = pm[r.data.slice(0,7)]; if (!o) return; if (isSaida(r)) o.c += num(r); else if (apC.includes(r.categoria)) o.c -= num(r); });
   $("csPay").innerHTML = `<div class="row"><div>Guilherme<small>enviou ${eur(G)} · ${eur(G/n)} por mês</small></div><div class="v">${pct(G,T)}%</div></div><div class="row"><div>Margarida<small>enviou ${eur(M)} · ${eur(M/n)} por mês</small></div><div class="v">${pct(M,T)}%</div></div>`
     + [...ms].reverse().map(m => { const o = pm[m], c = o.g + o.m, d = c - o.c; return `<div class="row"><div>${esc(mesCurto(m))}<small>enviaram ${eur(c)} · casa custou ${eur(o.c)}</small></div><div class="v ${d >= 0 ? "good" : "bad"}">${d >= 0 ? "+" : "−"}${eur(Math.abs(d))}</div></div>`; }).join("");
-  casalSim();
 }
-function nCs(id,def){ const v = parseFloat(String($(id).value).replace(",",".")); return isNaN(v) ? def : Math.max(0,v); }
-function casalSim(){
-  const h = nCs("csH",0), pr = nCs("csPr",0), g = Math.min(100,nCs("csG",50)), f = nCs("csF",0);
-  [["casa.csH","csH"],["casa.csPr","csPr"],["casa.csG","csG"],["casa.csF","csF"]].forEach(([k,i]) => store.set(k,$(i).value));
-  if (!csBase){ $("csRes").innerHTML = ""; return; }
-  const emp = h*pr*52/12, sub = csBase + emp, tot = sub*(1+f/100), arr = v => Math.ceil(v/10)*10;
-  const vg = arr(tot*g/100), vm = arr(tot*(100-g)/100), n = csContrib.n || 1, mg = csContrib.g/n, mm = csContrib.m/n;
-  const dif = (a,b) => `${a >= b ? "+" : "−"}${eur(Math.abs(a-b))}`;
-  $("csRes").innerHTML = `<div class="row"><div>Custo da casa hoje</div><div class="v">${eur(csBase)}</div></div>`
-    + `<div class="row"><div>Empregada<small>${h} h por semana × ${eur(pr)}</small></div><div class="v">${eur(emp)}</div></div>`
-    + (f ? `<div class="row"><div>Folga para imprevistos<small>${f}%</small></div><div class="v">${eur(tot-sub)}</div></div>` : "")
-    + `<div class="row"><div><b>Total a cobrir por mês</b></div><div class="v">${eur(tot)}</div></div>`
-    + `<div class="pay"><div><b>${eur(vg)}</b><span>Guilherme por mês${csContrib.n ? `<br>hoje: ${eur(mg)} (${dif(vg,mg)})` : ""}</span></div><div><b>${eur(vm)}</b><span>Margarida por mês${csContrib.n ? `<br>hoje: ${eur(mm)} (${dif(vm,mm)})` : ""}</span></div></div>`
-    + `<div class="sub2">Valores arredondados para cima às dezenas. Uma boa reserva na conta conjunta é cerca de 3 meses de custo: ${eur(tot*3)}.</div>`;
-}
-["csH","csPr","csG","csF"].forEach((i,k) => { const d = ["4","10","50","10"][k], sv = store.get("casa." + i.replace("cs","cs")); $(i).value = store.get("casa.cs" + i.slice(2)) ?? d; $(i).addEventListener("input", casalSim); });
 $("csSeg").onclick = e => { const b = e.target.closest("[data-cp]"); if (!b) return; csP = b.dataset.cp; store.set("casa.csP", csP); casalVista(); };
 function render(){
   const ini = user && user.email ? user.email[0].toUpperCase() : "P", noAt = tab === "ativos", ct = tab === "cartao", sa = tab === "salario", ca = tab === "casal";
