@@ -274,6 +274,7 @@ section:not([hidden]){animation:fi .22s ease-out}
   </section>
 
   <section id="t-salario" hidden>
+    <div id="saBL"></div>
     <div class="seg" id="saSeg"><button data-sc="0">Só salário</button><button data-sc="1">Com cartão refeição</button></div>
     <div class="panel"><div class="mut" id="saSub" style="font-size:13px"></div><div class="hero" id="saHero"></div><div class="delta" id="saDelta"></div><div class="stats" id="saStats"></div></div>
     <h2>O que os números dizem</h2>
@@ -936,11 +937,50 @@ function contribBox(raw){
 ${ks.length ? `<div class="row"><div>Média mensal (meses completos)<small>para contribuírem ao mesmo ritmo, ${eur(media/2)} cada por mês</small></div><div class="v">${eur(media)}</div></div>` : ""}`;
 }
 let saCartao = store.get("casa.salCartao") === "1";
+
+/* ---------- do bruto ao líquido (trabalho independente) ---------- */
+function brutoLiquido(){
+  const el = $("saBL"), P = rows.filter(r => r.conta === "pessoal"), H = P.filter(r => r.categoria === "Honorários");
+  if (!H.length){ el.innerHTML = ""; return; }
+  const irsP = (() => { const v = parseFloat(String(store.get("casa.irsPct") ?? "20").replace(",",".")); return isNaN(v) ? 20 : Math.min(60, Math.max(0, v)); })();
+  const net = soma(H), iva = net*.23, bruto = net + iva;
+  const pagoIva = soma(P.filter(r => /^IVA \(pagamento/.test(r.loja || "")));
+  const DP = P.filter(r => r.categoria === "Despesas profissionais" && isSaida(r));
+  const cx = soma(DP.filter(r => /caixa de previd/i.test(r.loja || ""))), outras = soma(DP) - cx;
+  const lucro = net - cx - outras, reserva = Math.max(0, lucro)*irsP/100, liq = lucro - reserva;
+  const ds = P.filter(r => r.categoria === "Honorários" || r.categoria === "Despesas profissionais").map(r => r.data.slice(0,7)).sort();
+  const a = mi(ds[0]), z = mi(ds[ds.length-1]), n = Math.max(1, z - a + 1);
+  const falta = Math.max(0, iva - pagoIva), irs = soma(P.filter(r => r.categoria === "Reembolso" && /irs/i.test((r.item || "") + (r.loja || ""))));
+  const L = (t,sub,v,cls,b) => `<div class="row"><div>${b ? "<b>" + t + "</b>" : t}${sub ? `<small>${sub}</small>` : ""}</div><div class="v ${cls||""}">${b ? "<b>" + v + "</b>" : v}</div></div>`;
+  let h = `<div class="panel"><div class="mut" style="font-size:13px">Trabalho independente · ${esc(mesCurto(mFrom(a)))} a ${esc(mesCurto(mFrom(z)))}</div><div class="hero">${eur(liq)}</div><div class="delta"><span class="mut">líquido depois de IVA, custos e reserva para IRS</span></div>
+    <div class="stats"><div><b>${eur(bruto)}</b><span>bruto faturado</span></div><div><b>${eur(lucro)}</b><span>lucro</span></div><div><b>${eur(liq/n)}</b><span>líquido por mês</span></div></div></div>`;
+  h += `<h2>Do bruto ao líquido</h2><div class="panel">`
+    + L("Faturado, com IVA","o que os clientes pagaram",eur(bruto))
+    + L("− IVA recebido","23% que não é teu, é do Estado","−" + eur(iva),"bad")
+    + L("Honorários sem IVA","",eur(net),"",true)
+    + L("− Caixa de Previdência","descontos para a reforma","−" + eur(cx),"bad")
+    + L("− Ordem, certidões e outras despesas","despesas ligadas ao trabalho","−" + eur(outras),"bad")
+    + L("Lucro antes de IRS","",eur(lucro),"",true)
+    + `<div class="row"><div>− Reserva para IRS<small>estimativa, muda a percentagem aqui</small></div><div class="v"><input id="irsPct" inputmode="decimal" value="${irsP}" style="width:54px;text-align:right"> %<br><span class="bad">−${eur(reserva)}</span></div></div>`
+    + L("Líquido","o que realmente é teu",eur(liq),"good",true) + `</div>`;
+  h += `<h2>IVA</h2><div class="panel">`
+    + L("IVA cobrado nos honorários","",eur(iva))
+    + L("Já entregue ao Estado","3 pagamentos nos extratos",eur(pagoIva))
+    + L("Ainda por entregar","guarda este dinheiro, não o gastes",eur(falta),falta > 0 ? "bad" : "good",true)
+    + `<div class="sub2" style="margin-top:8px">O IVA do último trimestre só se paga dois meses depois de acabar. É uma estimativa pelos extratos.</div></div>`;
+  h += `<div class="sub2" style="margin:10px 2px 4px">Os recibos não têm retenção de IRS, por isso o IRS só se paga na liquidação anual. A reserva é para não ser apanhada de surpresa. ${irs ? "Já recebeste " + eur(irs) + " de reembolsos de IRS." : ""}</div>`;
+  const pm = {}; H.forEach(r => { const m = r.data.slice(0,7); pm[m] = (pm[m]||0) + num(r); });
+  h += `<h2>Honorários por mês</h2><div class="panel">` + Object.keys(pm).sort().reverse().map(m => L(mesCurto(m), "com IVA " + eur(pm[m]*1.23), eur(pm[m]))).join("") + `</div>`;
+  h += `<h2>Ordenado</h2>`;
+  el.innerHTML = h;
+  const inp = $("irsPct"); if (inp) inp.onchange = () => { store.set("casa.irsPct", inp.value); brutoLiquido(); };
+}
 function salarioVista(){
   if (tab !== "salario") return;
+  brutoLiquido();
   [...$("saSeg").children].forEach(b => b.classList.toggle("on", (b.dataset.sc === "1") === saCartao));
   const P = rows.filter(r => r.conta === "pessoal" && r.sentido === "entrada");
-  const S = P.filter(r => r.categoria === "Salário" || r.categoria === "Honorários"), I = P.filter(r => r.categoria === "Reembolso" && /irs/i.test(r.item || ""));
+  const S = P.filter(r => r.categoria === "Salário"), I = P.filter(r => r.categoria === "Reembolso" && /irs/i.test(r.item || ""));
   const C = saCartao ? P.filter(r => r.categoria === SUBS && r.meio === MEAL) : [];
   const ts = soma(S), ti = soma(I), tc = soma(C), tt = ts + ti + tc;
   const meses = [...new Set(S.map(r => r.data.slice(0,7)))].sort(), n = meses.length;
