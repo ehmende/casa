@@ -244,6 +244,8 @@ section:not([hidden]){animation:fi .22s ease-out}
   </section>
 
   <section id="t-compras" hidden>
+    <div class="panel" id="cpVazio" hidden style="text-align:center;padding:28px 20px;margin-top:8px"><b style="font-size:17px">Ainda não há talões lidos</b><div class="mut" style="font-size:14px;margin-top:8px">Carrega no + e tira uma foto a um talão do supermercado. Depois diz-me no chat «lê os talões pendentes».<br><br>Quando houver vários, aqui vês em que produtos gastas, onde compensa comprar e os artigos mais caros ao quilo.</div></div>
+    <div id="cpTudo">
     <div class="kpis" id="kpis"></div>
     <h2>Em que produtos gastas</h2>
     <div class="mut" style="font-size:13px;margin:-6px 0 10px">Talões da conta conjunta. Vem dos talões. Não conta para o dinheiro que entra e sai: os totais vêm só dos extratos.</div>
@@ -256,6 +258,7 @@ section:not([hidden]){animation:fi .22s ease-out}
     <div class="panel" id="top"></div>
     <h2>Mais caros ao quilo</h2>
     <div class="panel" id="kg"></div>
+    </div>
   </section>
 
   <section id="t-metas" hidden>
@@ -1082,6 +1085,7 @@ function cartaoVista(){
 function compras(sai,allSai){
   const T = talRows.filter(r => r.conta === "conjunta" && isSaida(r)), comp = T.filter(r => r.data.startsWith(ym)), ct = soma(comp);
   const idas = new Set(comp.map(r => r.loja + "|" + r.data)).size;
+  $("cpTudo").hidden = !T.length; $("cpVazio").hidden = T.length > 0;
   $("kpis").innerHTML = `<div class="kpi"><b>${eur(ct)}</b><span>nos talões</span></div><div class="kpi"><b>${idas}</b><span>${idas === 1 ? "ida" : "idas"}</span></div><div class="kpi"><b>${idas ? eur(ct/idas) : "–"}</b><span>ticket médio</span></div>`;
   const det = comp.filter(r => r.tipo), dtt = soma(det);
   $("tipos").innerHTML = barras(ordena(por(det,"tipo")), dtt) || '<div class="empty">Sem talões neste mês. Os talões só servem para analisar produtos e preços, não contam para o dinheiro.</div>';
