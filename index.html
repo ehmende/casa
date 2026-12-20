@@ -166,6 +166,11 @@ section:not([hidden]){animation:fi .22s ease-out}
 .pay div{background:var(--bg);border:1px solid var(--ring);border-radius:12px;padding:12px;text-align:center}
 .pay b{display:block;font-size:24px;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
 .pay span{font-size:13px;color:var(--mut)}
+.alerta{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px 14px;margin:0 0 10px;font-size:14px;background:#fff4e5;border:1px solid #f5d9a8;color:#7a4a00;line-height:1.35}
+.alerta.red{background:#fdeceb;border-color:#f2c1be;color:#8c1d18}
+.alerta b{display:block;font-size:15px}
+.alerta button{all:unset;cursor:pointer;margin-left:auto;font-size:13px;text-decoration:underline;white-space:nowrap}
+.relbtn{width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--ring);background:var(--sf);font-size:15px;font-weight:600;color:var(--btn)}
 </style>
 </head>
 <body>
@@ -193,6 +198,7 @@ section:not([hidden]){animation:fi .22s ease-out}
   </div>
 
 <section id="t-resumo">
+    <div id="alertas"></div>
     <div class="seg" id="perSeg"><button data-per="tudo">Tudo</button><button data-per="ano">12 meses</button><button data-per="3m">3 meses</button><button data-per="mes">Mês</button></div>
     <div class="panel">
       <div class="hero" id="hero"></div>
@@ -272,6 +278,10 @@ section:not([hidden]){animation:fi .22s ease-out}
     <div class="panel" id="saLista"></div>
   </section>
 
+  <section id="t-rel" hidden>
+    <div id="relBox"></div>
+  </section>
+
   <section id="t-casal" hidden>
     <div class="seg" id="csSeg"><button data-cp="novo">Casa nova</button><button data-cp="12">Últimos 12 meses</button></div>
     <div class="panel"><div class="mut" id="csSub" style="font-size:13px"></div><div class="hero" id="csHero"></div><div class="delta" id="csDelta"></div><div class="stats" id="csStats"></div></div>
@@ -288,6 +298,8 @@ section:not([hidden]){animation:fi .22s ease-out}
       <div class="stats" id="atStats"></div></div>
     <h2>O que os números dizem</h2>
     <div class="panel ins" id="atIns"></div>
+    <h2>Património total</h2>
+    <div class="panel" id="atPat"></div>
     <h2>Evolução</h2>
     <div class="panel" id="atHist"></div>
     <h2>Ações e ETFs <button id="atNovoA">Adicionar</button></h2>
@@ -318,6 +330,7 @@ section:not([hidden]){animation:fi .22s ease-out}
   <div id="swl"></div>
   <div id="fotoBtns"></div><div class="sub2 bad" id="fotoErr"></div><input type="file" id="fotoIn" accept="image/*" hidden>
   <h4>Secções</h4>
+  <button class="dit" data-go="rel" id="goRel"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg><span>Relatório do mês<small>Resumo pronto para ler ou partilhar</small></span></button>
   <button class="dit" data-go="casal" id="goCasal"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M12 20v-6M9.5 14h5"/></svg><span>Casal<small>Custo real da casa e quanto enviar cada um</small></span></button>
   <button class="dit" data-go="ativos" id="goAtivos"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Ativos e investimentos<small>Ações, ETFs e dinheiro com juros</small></span></button>
   <button class="dit" data-go="cartao" id="goCartao"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Cartão refeição<small>Gastos do Cover Flex</small></span></button>
@@ -735,10 +748,58 @@ function casalVista(){
     + [...ms].reverse().map(m => { const o = pm[m], c = o.g + o.m, d = c - o.c; return `<div class="row"><div>${esc(mesCurto(m))}<small>enviaram ${eur(c)} · casa custou ${eur(o.c)}</small></div><div class="v ${d >= 0 ? "good" : "bad"}">${d >= 0 ? "+" : "−"}${eur(Math.abs(d))}</div></div>`; }).join("");
 }
 $("csSeg").onclick = e => { const b = e.target.closest("[data-cp]"); if (!b) return; csP = b.dataset.cp; store.set("casa.csP", csP); casalVista(); };
+
+/* ---------- alertas de orçamento ---------- */
+function alertas(all,orcMap){
+  const el = $("alertas"); if (tab !== "resumo"){ return; }
+  const ag = hoje().slice(0,7), dia = +hoje().slice(8,10), dm = new Date(+ag.slice(0,4), +ag.slice(5,7), 0).getDate();
+  const sp = por(all.filter(r => isSaida(r) && r.data.slice(0,7) === ag),"categoria"), out = [];
+  Object.entries(orcMap).forEach(([c,l]) => { if (!l) return; const v = sp[c]||0, f = dia >= 5 ? v/dia*dm : v;
+    if (v > l) out.push({red:true, t:`${c}: passaste o orçamento`, p:`${eur(v)} gastos, limite ${eur(l)} (+${eur(v-l)}).`, c, k:3});
+    else if (v >= l*.8) out.push({red:false, t:`${c}: já usaste ${Math.round(v/l*100)}% do orçamento`, p:`Restam ${eur(l-v)} para ${dm-dia} dias.`, c, k:2});
+    else if (f > l*1.05) out.push({red:false, t:`${c}: ao ritmo atual vais passar o limite`, p:`Previsão ${eur(f)} contra ${eur(l)}.`, c, k:1}); });
+  out.sort((a,b) => b.k-a.k);
+  el.innerHTML = out.slice(0,3).map(a => `<div class="alerta${a.red ? " red" : ""}"><span>${a.red ? "▲" : "!"}</span><div><b>${esc(a.t)}</b>${esc(a.p)}</div><button data-ac="${esc(a.c)}">Ver</button></div>`).join("");
+}
+$("alertas").onclick = e => { const b = e.target.closest("[data-ac]"); if (b) abreCat(b.dataset.ac); };
+
+/* ---------- relatório do mês ---------- */
+function relatorio(all,orcMap){
+  if (tab !== "rel") return;
+  const m = ym, pm = shift(m,-1), cur = all.filter(r => r.data.startsWith(m)), ant = all.filter(r => r.data.startsWith(pm));
+  const sai = cur.filter(isSaida), ent = cur.filter(r => !isSaida(r)), S = soma(sai), E = soma(ent), SA = soma(ant.filter(isSaida));
+  if (!cur.length){ $("relBox").innerHTML = '<div class="empty">Sem movimentos neste mês.</div>'; return; }
+  const cat = ordena(por(sai,"categoria")), top = cat.slice(0,5), cp = por(ant.filter(isSaida),"categoria");
+  const lj = {}; sai.forEach(r => { if (r.loja) lj[r.loja] = (lj[r.loja]||0) + num(r); });
+  const tl = Object.entries(lj).sort((a,b) => b[1]-a[1]).slice(0,3);
+  const dd = {}; sai.forEach(r => dd[r.data] = (dd[r.data]||0) + num(r)); const dias = Object.entries(dd).sort((a,b) => b[1]-a[1]);
+  const mx = [...sai].sort((a,b) => num(b)-num(a))[0], saldo = E - S, dif = SA ? (S-SA)/SA*100 : null;
+  const nome = mesCurto(m);
+  const linhas = [`Relatório de ${nome} (${space === "conjunta" ? "conta conjunta" : "conta pessoal"})`, `Entrou ${eur(E)} e saiu ${eur(S)}. ${saldo >= 0 ? "Sobraram" : "Faltaram"} ${eur(Math.abs(saldo))}.`];
+  if (dif !== null) linhas.push(`${dif >= 0 ? "Gastou-se" : "Gastou-se menos"} ${Math.abs(Math.round(dif))}% ${dif >= 0 ? "mais" : ""} face ao mês anterior (${eur(SA)}).`.replace("  "," "));
+  linhas.push("Principais categorias: " + top.map(([k,v]) => `${k} ${eur(v)}`).join(", ") + ".");
+  if (tl.length) linhas.push("Onde mais gastou: " + tl.map(([k,v]) => `${k} ${eur(v)}`).join(", ") + ".");
+  const orc = Object.entries(orcMap).filter(([c,l]) => l && (por(sai,"categoria")[c]||0) > l).map(([c]) => c);
+  if (orc.length) linhas.push("Orçamentos ultrapassados: " + orc.join(", ") + ".");
+  const txt = linhas.join("\n");
+  let h = `<div class="panel"><div class="mut" style="font-size:13px">${esc(nome)}</div><div class="hero">${eur(S)}</div><div class="delta"><span class="mut">gasto no mês${dif !== null ? " · " : ""}</span>${dif !== null ? `<span class="${dif > 0 ? "bad" : "good"}">${dif > 0 ? "▲" : "▼"} ${Math.abs(Math.round(dif))}% face a ${esc(mesCurto(pm))}</span>` : ""}</div>
+    <div class="stats"><div><b>${eur(E)}</b><span>entrou</span></div><div><b>${eur(S)}</b><span>saiu</span></div><div><b class="${saldo >= 0 ? "good" : "bad"}">${saldo >= 0 ? "+" : "−"}${eur(Math.abs(saldo))}</b><span>saldo</span></div></div></div>`;
+  h += `<h2>Categorias</h2><div class="panel">${top.map(([k,v]) => { const d = v - (cp[k]||0); return `<div class="row"><div>${esc(k)}<small>${pct(v,S)}% do total</small></div><div class="v">${eur(v)}${SA ? `<small class="${d > 0 ? "bad" : "good"}">${d > 0 ? "+" : "−"}${eur(Math.abs(d))} vs mês passado</small>` : ""}</div></div>`; }).join("")}</div>`;
+  const dest = [];
+  if (tl.length) dest.push(`Onde mais gastaste: ${tl.map(x => x[0]).join(", ")}.`);
+  if (mx) dest.push(`Maior despesa: ${esc(mx.item || mx.loja || mx.categoria)}, ${eur(num(mx))}, a ${fmtDia(mx.data)}.`);
+  if (dias.length) dest.push(`Dia mais caro: ${fmtDia(dias[0][0])}, com ${eur(dias[0][1])}.`);
+  dest.push(`Média de ${eur(S/ (m === hoje().slice(0,7) ? +hoje().slice(8,10) : new Date(+m.slice(0,4), +m.slice(5,7), 0).getDate()))} por dia.`);
+  if (orc.length) dest.push(`Orçamentos ultrapassados: ${orc.map(esc).join(", ")}.`);
+  h += `<h2>Destaques</h2><div class="panel ins">${dest.map(d => `<div class="in"><span class="g">●</span><div><b>${d}</b></div></div>`).join("")}</div>`;
+  h += `<button class="relbtn" id="relShare">Partilhar ou copiar resumo</button>`;
+  $("relBox").innerHTML = h;
+  $("relShare").onclick = async () => { try { if (navigator.share){ await navigator.share({text:txt}); return; } } catch(e){ return; } try { await navigator.clipboard.writeText(txt); $("relShare").textContent = "Copiado"; } catch(e){ prompt("Copia o resumo:", txt); } };
+}
 function render(){
   const ini = user && user.email ? user.email[0].toUpperCase() : "P", noAt = tab === "ativos", ct = tab === "cartao", sa = tab === "salario", ca = tab === "casal";
   document.documentElement.dataset.space = noAt || ct || sa ? "pessoal" : ca ? "conjunta" : space;
-  $("chipNome").textContent = noAt ? "Ativos" : ct ? "Cartão refeição" : sa ? "Salário" : ca ? "Casal" : tab === "cat" ? (catSel || lojaSel) : space === "conjunta" ? "Conta conjunta" : "Conta pessoal";
+  $("chipNome").textContent = tab === "rel" ? "Relatório do mês" : noAt ? "Ativos" : ct ? "Cartão refeição" : sa ? "Salário" : ca ? "Casal" : tab === "cat" ? (catSel || lojaSel) : space === "conjunta" ? "Conta conjunta" : "Conta pessoal";
   $("chipSub").textContent = noAt || ct || sa ? "Só tu vês" : ca ? "Conta conjunta, partilhada com a Margarida" : tab === "cat" ? (space === "conjunta" ? "Conta conjunta" : "Conta pessoal") : space === "conjunta" ? "Partilhada com a Margarida" : "Só tu vês";
   { const kA = ca ? "conjunta" : noAt || ct || sa || space !== "conjunta" ? "pessoal" : "conjunta"; setAv($("chipAv"), kA, kA === "pessoal" ? ini : "C"); }
   $("mesRow").hidden = noAt || sa || ca || tab === "cat" || (tab === "resumo" && per !== "mes"); $("fab").hidden = noAt || ct || sa || ca;
@@ -753,7 +814,7 @@ function render(){
   const prev = allSai.filter(r => r.data.startsWith(shift(ym,-1)));
   const prevCmp = isNow ? prev.filter(r => Number(r.data.slice(8)) <= dn) : prev;
   const orcMap = {}; orcs.filter(o => o.conta === space).forEach(o => orcMap[o.categoria] = Number(o.valor));
-  if (per === "mes") resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap); else resumoP(all); resumoVis(all,orcMap); extraResumo(all); casalVista(); compras(sai,allSai); contribBox(raw); metas(sai,all,orcMap); movimentos(raw.filter(r => r.data.startsWith(ym) && r.categoria !== SUBS)); catVista(all,orcMap); cartaoVista(); salarioVista(); ativosVista(); pendentes();
+  if (per === "mes") resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap); else resumoP(all); resumoVis(all,orcMap); extraResumo(all); alertas(all,orcMap); relatorio(all,orcMap); casalVista(); compras(sai,allSai); contribBox(raw); metas(sai,all,orcMap); movimentos(raw.filter(r => r.data.startsWith(ym) && r.categoria !== SUBS)); catVista(all,orcMap); cartaoVista(); salarioVista(); ativosVista(); pendentes();
 }
 function resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap){
   const tot = soma(sai), tp = soma(prevCmp);
@@ -1178,6 +1239,13 @@ function ativosVista(){
   }
   $("atIns").innerHTML = ins.length ? ins.map(i => `<div class="in"><span class="g ${i.tone||""}">${i.g||({bad:"!",good:"✓"})[i.tone]||"●"}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`).join("") : `<div class="empty">Adiciona um ativo para começares a ver conclusões.</div>`;
   $("atHist").innerHTML = histSvg();
+  { const sc = parseFloat(store.get("casa.saldoContas")), tem = !isNaN(sc), nov12 = shift(hoje().slice(0,7),-11);
+    const P = rows.filter(r => r.conta === "pessoal" && !neutro(r) && r.data.slice(0,7) >= nov12), pp = soma(P.filter(r => !isSaida(r))) - soma(P.filter(isSaida));
+    $("atPat").innerHTML = `<div class="row"><div>Ativos<small>ações, ETFs e contas com juros</small></div><div class="v">${eur(tot)}</div></div>`
+      + `<div class="row"><div>Dinheiro nas contas<small>indica o saldo atual para somar</small></div><div class="v"><input id="saldoC" inputmode="decimal" placeholder="0" value="${tem ? sc : ""}" style="width:110px;text-align:right"></div></div>`
+      + `<div class="row"><div><b>Total</b></div><div class="v">${eur(tot + (tem ? sc : 0))}</div></div>`
+      + `<div class="sub2" style="margin-top:8px">Nos últimos 12 meses, a tua conta pessoal teve ${pp >= 0 ? "um excedente" : "um défice"} de ${eur(Math.abs(pp))} entre entradas e saídas. O saldo fica só neste telemóvel.</div>`;
+    const inp = $("saldoC"); if (inp) inp.onchange = () => { store.set("casa.saldoContas", String(inp.value).replace(",",".")); ativosVista(); }; }
   $("atAcoes").innerHTML = ac.length ? ac.map(({a,i}) => `<button class="tap row" data-at="${a.id}"><div>${esc(a.nome)}<small>${esc(a.ticker||"")} · ${i.q.toLocaleString("pt-PT",{maximumFractionDigits:4})} un.${i.cot ? "" : " · sem cotação"}</small></div><div class="v">${eur(i.v)}<small class="${i.sc ? "mut" : i.gain >= 0 ? "good" : "bad"}">${i.sc ? "" : sg(i.gain) + (i.c ? " · " + pf(Math.abs(i.gain)/i.c*100) : "")}</small></div></button>`).join("") : '<div class="empty">Sem ações ou ETFs.</div>';
   $("atJuros").innerHTML = ju.length ? ju.map(({a,i}) => `<button class="tap row" data-at="${a.id}"><div>${esc(a.nome)}<small>${Number(a.taxa_anual||0).toLocaleString("pt-PT")}% ao ano · +${eur(i.dia)}/dia</small></div><div class="v">${eur(i.v)}<small class="good">${sg(i.ganho)} em juros</small></div></button>`).join("") : '<div class="empty">Sem contas com juros.</div>';
   const cot = ativos.map(a => a.preco_em).filter(Boolean).sort().slice(-1)[0];
@@ -1339,7 +1407,7 @@ $("fab").onclick = () => { $("addPick").hidden = false; $("addManual").hidden = 
 function setTab(t){
   tab = t;
   [...$("nav").children].forEach(b => b.classList.toggle("on", b.dataset.t === (t === "cat" ? "resumo" : t)));
-  ["resumo","compras","metas","mov","ativos","cartao","salario","casal","cat"].forEach(x => $("t-" + x).hidden = x !== t);
+  ["resumo","compras","metas","mov","ativos","cartao","salario","casal","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
   render(); scrollTo(0,0);
 }
 function drawer(on){
@@ -1350,7 +1418,7 @@ function drawer(on){
     $("swl").innerHTML = [["conjunta","C","Conta conjunta","Partilhada com a Margarida"],["pessoal",ini,"Conta pessoal","Só tu vês"]].map(([k,i,n,t]) => { const ac = !SEC.includes(tab) && space === k; return `<button class="acc ${ac ? "on" : ""}" data-sp="${k}">${avSpan(k,i)}<span>${n}<small>${t}</small></span>${ac ? '<span class="ck">✓</span>' : ""}</button>`; }).join("");
     $("fotoBtns").innerHTML = !MOSTRA_BTN_FOTO ? "" : ["pessoal","conjunta"].map(k => `<div class="fr"><button class="fl" data-foto="${k}">📷 ${perfis[k] ? "Mudar" : "Pôr"} foto ${k === "pessoal" ? "pessoal" : "conjunta"}</button>${perfis[k] ? `<button class="fl x" data-fotodel="${k}">Remover</button>` : ""}</div>`).join("");
     $("swu").textContent = user ? user.email : "";
-    $("goAtivos").classList.toggle("on", tab === "ativos"); $("goCartao").classList.toggle("on", tab === "cartao"); $("goSalario").classList.toggle("on", tab === "salario"); $("goCasal").classList.toggle("on", tab === "casal");
+    $("goAtivos").classList.toggle("on", tab === "ativos"); $("goCartao").classList.toggle("on", tab === "cartao"); $("goSalario").classList.toggle("on", tab === "salario"); $("goCasal").classList.toggle("on", tab === "casal"); $("goRel").classList.toggle("on", tab === "rel");
     document.querySelector('[data-go="resumo"]').classList.toggle("on", !SEC.includes(tab));
   }
   d.classList.toggle("on", on); $("scrim").classList.toggle("on", on); d.setAttribute("aria-hidden", on ? "false" : "true");
