@@ -778,7 +778,7 @@ function casalVista(){
   else if (csP === "novo") ins.push({h:"Na casa nova ainda não há apoio à renda", p:"Se pedirem o Porta 65 para esta casa e for aprovado, o custo desce."});
   const T = G + M;
   if (T) ins.push({tone:T >= liqReal ? "good" : "bad", g:T >= liqReal ? "✓" : "▲", h:T >= liqReal ? `Enviaram ${eur(T-liqReal)} a mais do que a casa gastou` : `Enviaram ${eur(liqReal-T)} a menos do que a casa gastou`, p:`${eur(T)} de contribuições contra ${eur(liqReal)} de gastos reais neste período, pontuais incluídos.`});
-  $("csIns").innerHTML = ins.map(i => `<div class="in"><span class="g ${i.tone||""}">${i.g || (i.tone === "good" ? "▼" : i.tone === "bad" ? "▲" : "●")}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`).join("");
+  { const f = i => `<div class="in"><span class="g ${i.tone||""}">${i.g || (i.tone === "good" ? "▼" : i.tone === "bad" ? "▲" : "●")}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`; ins.sort((x,y) => (y.tone === "bad") - (x.tone === "bad")); $("csIns").innerHTML = ins.slice(0,3).map(f).join("") + (ins.length > 3 ? `<details class="mais"><summary>Mais ${ins.length-3}</summary>${ins.slice(3).map(f).join("")}</details>` : ""); }
   const cm = {...cat}; delete cm["Casa"]; if (rendaT) cm["Renda"] = rendaM*n;
   $("csCats").innerHTML = barras(ordena(Object.fromEntries(Object.entries(cm).map(([k,v]) => [k, v/n]))), brutoRec/n, null, false) || '<div class="empty">Sem despesas.</div>';
   { const V = J.filter(r => r.categoria === "Viagens" && isSaida(r)), g = {}; V.forEach(r => { const k = viagemDe(r); const o = g[k] || (g[k] = {t:0, d:[]}); o.t += num(r); o.d.push(r.data); });
@@ -790,7 +790,7 @@ function casalVista(){
   { let acc = 0; const lin = ms.map(m => { const o = pm[m]; acc += o.g + o.m - o.c; return {m, o, acc}; });
     $("csPay").innerHTML = `<div class="row"><div>Guilherme<small>enviou ${eur(G)} · ${eur(G/n)} por mês</small></div><div class="v">${pct(G,T)}%</div></div><div class="row"><div>Margarida<small>enviou ${eur(M)} · ${eur(M/n)} por mês</small></div><div class="v">${pct(M,T)}%</div></div>`
       + `<div class="sub2" style="margin:12px 0 2px">Folga acumulada da conta: contribuições menos gastos, mês a mês. Os envios são pontuais, por isso um mês sozinho engana.</div>`
-      + [...lin].reverse().map(x => `<div class="row"><div>${esc(mesCurto(x.m))}<small>enviaram ${eur(x.o.g + x.o.m)} · casa custou ${eur(x.o.c)}</small></div><div class="v ${x.acc >= 0 ? "good" : "bad"}">${x.acc >= 0 ? "+" : "−"}${eur(Math.abs(x.acc))}</div></div>`).join(""); }
+      + `<details class="mais" style="margin-top:6px"><summary style="padding-left:0">Ver mês a mês</summary>` + [...lin].reverse().map(x => `<div class="row"><div>${esc(mesCurto(x.m))}<small>enviaram ${eur(x.o.g + x.o.m)} · casa custou ${eur(x.o.c)}</small></div><div class="v ${x.acc >= 0 ? "good" : "bad"}">${x.acc >= 0 ? "+" : "−"}${eur(Math.abs(x.acc))}</div></div>`).join("") + "</details>"; }
 }
 $("csVia").onclick = e => { const b = e.target.closest("[data-via]"); if (!b) return; space = "conjunta"; store.set("casa.conta", space); abreCat("Viagens"); catLoja = b.dataset.via; render(); };
 $("csSeg").onclick = e => { const b = e.target.closest("[data-cp]"); if (!b) return; csP = b.dataset.cp; store.set("casa.csP", csP); casalVista(); };
