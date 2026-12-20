@@ -700,6 +700,8 @@ function extraResumo(all){
   const top = Object.entries(lj).sort((x,y) => y[1].v - x[1].v).slice(0,6);
   if (top.length) h += `<h2>Onde gastas mais</h2><div class="panel">${top.map(([n,o]) => `<button class="tap row" data-lj="${esc(n)}"><span>${esc(n)}<small>${o.d.size} ${o.d.size === 1 ? "dia" : "dias"} · ${pct(o.v,tot)}% do total</small></span><span class="v">${eur(o.v)}</span></button>`).join("")}</div>`;
   const mx = [...sai].sort((x,y) => num(y)-num(x)).slice(0,5);
+  const out = sai.filter(r => r.categoria === "Outros").sort((x,y) => num(y)-num(x));
+  if (out.length >= 3){ h += `<h2>Por rever</h2><div class="panel"><div class="row"><span class="mut" style="font-size:13px">${out.length} movimentos em "Outros" somam ${eur(soma(out))}. Toca para os pôr numa categoria.</span></div>${out.slice(0,5).map(r => `<button class="tap row" data-edit="${r.id}"><span class="ct">${ico(r.categoria)}<span>${esc(r.item || r.loja || r.categoria)}<small>${fmtDia(r.data)} ${r.data.slice(0,4)}</small></span></span><span class="v">${eur(num(r))}</span></button>`).join("")}</div>`; }
   h += `<h2>Maiores despesas</h2><div class="panel">${mx.map(r => `<button class="tap row" data-edit="${r.id}"><span class="ct">${ico(r.categoria)}<span>${esc(r.item || r.loja || r.categoria)}<small>${fmtDia(r.data)} ${r.data.slice(0,4)} · ${esc(r.categoria)}</small></span></span><span class="v">${eur(num(r))}</span></button>`).join("")}</div>`;
   const fx = fixos(all.filter(isSaida));
   if (fx.length){ const tf = fx.reduce((x,o) => x + o.mensal, 0);
