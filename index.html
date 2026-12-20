@@ -258,6 +258,8 @@ section:not([hidden]){animation:fi .22s ease-out}
     <div class="panel" id="top"></div>
     <h2>Mais caros ao quilo</h2>
     <div class="panel" id="kg"></div>
+    <h2>Talões lidos</h2>
+    <div class="panel" id="tlist"></div>
     </div>
   </section>
 
@@ -461,6 +463,17 @@ section:not([hidden]){animation:fi .22s ease-out}
   <button class="btn" id="esave">Guardar alterações</button>
   <button class="btn dng" id="edel">Apagar</button>
   <div class="err" id="eerr"></div>
+  <button class="lnk" data-close style="width:100%">Fechar</button>
+</dialog>
+
+<dialog id="tdd">
+  <h3>Talão</h3>
+  <div class="sub2" id="tinfo" style="margin:-6px 0 12px"></div>
+  <label for="tdata">Data do talão</label><input id="tdata" type="date">
+  <label for="tloja">Loja</label><input id="tloja">
+  <button class="btn" id="tsave">Guardar alterações</button>
+  <button class="btn dng" id="tdel">Apagar talão</button>
+  <div class="err" id="terr"></div>
   <button class="lnk" data-close style="width:100%">Fechar</button>
 </dialog>
 
@@ -1082,6 +1095,7 @@ function cartaoVista(){
   const ord = [...gm, ...tm].sort((a,b) => b.data.localeCompare(a.data));
   $("cdLista").innerHTML = ord.length ? ord.map(r => `<div class="row"><div>${esc(r.loja || r.item || "")}<small>${fmtDia(r.data)} · ${esc(r.categoria)}</small></div><div class="v ${isSaida(r) ? "" : "good"}">${isSaida(r) ? "" : "+"}${eur(num(r))}</div></div>`).join("") : '<div class="empty">Sem movimentos neste mês.</div>';
 }
+let talG = [], talSel = null;
 function compras(sai,allSai){
   const T = talRows.filter(r => r.conta === "conjunta" && isSaida(r)), comp = T.filter(r => r.data.startsWith(ym)), ct = soma(comp);
   const idas = new Set(comp.map(r => r.loja + "|" + r.data)).size;
@@ -1101,6 +1115,9 @@ function compras(sai,allSai){
   det.filter(r => r.unidade === "kg" && r.preco_unitario).forEach(r => { kg[r.item] = Number(r.preco_unitario); });
   const ke = Object.entries(kg).sort((a,b) => b[1]-a[1]).slice(0,6);
   $("kg").innerHTML = ke.length ? ke.map(([n,p]) => `<div class="row"><div>${esc(n)}</div><div class="v">${eur(p)}/kg</div></div>`).join("") : '<div class="empty">Sem artigos vendidos ao peso.</div>';
+  const gr = {}; T.forEach(r => { const k = (r.loja||"") + "|" + r.data, g = gr[k] || (gr[k] = {loja:r.loja||"Sem loja", data:r.data, t:0, n:0, ids:[]}); g.t += num(r); g.n++; g.ids.push(r.id); });
+  talG = Object.values(gr).sort((a,b) => b.data.localeCompare(a.data));
+  $("tlist").innerHTML = talG.map((g,i) => `<button class="row tap" data-tal="${i}" style="width:100%;text-align:left"><div>${esc(g.loja)}<small>${g.data.slice(8)}/${g.data.slice(5,7)}/${g.data.slice(0,4)} · ${g.n} artigos</small></div><div class="v">${eur(g.t)}</div></button>`).join("");
 }
 
 /* ---------- sugestões de orçamento ---------- */
@@ -1604,6 +1621,24 @@ $("pvo").onclick = async e => {
   pend = null; $("pvo").innerHTML = '<div class="okm">Guardado.</div>'; $("imp").value = ""; carregar();
 };
 
+$("tlist").onclick = e => {
+  const b = e.target.closest("[data-tal]"); if (!b) return;
+  const g = talG[Number(b.dataset.tal)]; if (!g) return;
+  talSel = g; $("terr").textContent = ""; $("tdata").value = g.data; $("tloja").value = g.loja === "Sem loja" ? "" : g.loja;
+  $("tinfo").textContent = g.n + " artigos, " + eur(g.t) + ". A data é a que conta para o mês onde o talão aparece."; abre("tdd");
+};
+$("tsave").onclick = async () => {
+  if (!talSel || !$("tdata").value){ $("terr").textContent = "Indica a data."; return; }
+  const {error} = await sb.from("despesas").update({data:$("tdata").value, loja:$("tloja").value.trim() || null}).in("id", talSel.ids).eq("origem","talao");
+  if (error){ $("terr").textContent = "Não foi possível guardar: " + error.message; return; }
+  ym = $("tdata").value.slice(0,7); $("tdd").close(); carregar();
+};
+$("tdel").onclick = async () => {
+  if (!talSel || !confirm("Apagar este talão (" + talSel.n + " artigos)?")) return;
+  const {error} = await sb.from("despesas").delete().in("id", talSel.ids).eq("origem","talao");
+  if (error){ $("terr").textContent = "Não foi possível apagar: " + error.message; return; }
+  $("tdd").close(); carregar();
+};
 function abreEdicao(id){
   const r = rows.find(x => String(x.id) === String(id)); if (!r) return;
   editId = r.id; $("eerr").textContent = "";
