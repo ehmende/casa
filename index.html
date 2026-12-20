@@ -51,7 +51,9 @@ html[data-space=pessoal] .av{background:var(--btn)}
 .brl i{font-style:normal;color:var(--mut);font-size:13px;margin-left:4px}
 .trk{height:7px;background:var(--gr);border-radius:4px;position:relative}
 .fill{height:100%;background:var(--sx);border-radius:0 4px 4px 0;min-width:3px}
-.fill.over{background:var(--bad)}
+.fill.over{background:var(--bad)}.fill.near{background:#e8a317}
+.trk .tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--tx);opacity:.45;border-radius:1px}
+.orcres{font-size:13px;margin:0 0 14px;color:var(--mut)}
 .tick{position:absolute;top:-3px;width:2px;height:13px;background:var(--tx);border-radius:1px}
 .sub2{font-size:13px;color:var(--mut);margin-top:3px}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -1114,9 +1116,10 @@ $("sugOrc").onclick = async e => {
 function metas(sai,all,orcMap){
   sugerirOrc(all,orcMap);
   const spent = por(sai,"categoria"), es = Object.entries(orcMap).sort((a,b) => (spent[b[0]]||0)/b[1] - (spent[a[0]]||0)/a[1]);
-  $("orcs").innerHTML = es.length ? es.map(([c,l]) => {
-    const s = spent[c] || 0, over = s > l, near = !over && s/l >= .8;
-    return `<button class="tap" data-orc="${esc(c)}" style="display:block;margin-bottom:14px"><div class="brl"><span class="bl">${ico(c)}${esc(c)}</span><span><b>${eur(s)}</b> <span class="mut">de ${eur(l)}</span></span></div><div class="trk"><div class="fill${over ? " over" : ""}" style="width:${Math.min(100,s/l*100)}%"></div></div><div class="sub2">${over ? `<span class="bad">▲ acima em ${eur(s-l)}</span>` : near ? `perto do limite, restam ${eur(l-s)}` : `restam ${eur(l-s)}`}</div></button>`;
+  const nOk = es.filter(([c,l]) => (spent[c]||0) <= l).length, ritmo0 = ym === hoje().slice(0,7);
+  $("orcs").innerHTML = es.length ? `<div class="orcres"><b style="color:var(--tx)">${nOk} de ${es.length}</b> dentro do limite${ritmo0 ? ". O traço preto mostra onde o mês vai." : "."}</div>` + es.map(([c,l]) => {
+    const s = spent[c] || 0, over = s > l, near = !over && s/l >= .8, ritmo = ym === hoje().slice(0,7) ? Number(hoje().slice(8))/diasNoMes(ym)*100 : null;
+    return `<button class="tap" data-orc="${esc(c)}" style="display:block;margin-bottom:14px"><div class="brl"><span class="bl">${ico(c)}${esc(c)}</span><span><b>${eur(s)}</b> <span class="mut">de ${eur(l)}</span></span></div><div class="trk"><div class="fill${over ? " over" : near ? " near" : ""}" style="width:${Math.min(100,s/l*100)}%"></div>${ritmo !== null ? `<i class="tick" style="left:${ritmo.toFixed(1)}%" title="onde o mês vai"></i>` : ""}</div><div class="sub2">${over ? `<span class="bad">▲ acima em ${eur(s-l)}</span>` : near ? `perto do limite, restam ${eur(l-s)}` : `restam ${eur(l-s)}`}</div></button>`;
   }).join("") : '<div class="empty">Define um limite mensal por categoria e eu aviso quando estiveres a passar.</div>';
   const sm = saldoMedio(all), hoje_ = hoje();
   const lista = objs.filter(o => o.conta === space);
