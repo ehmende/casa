@@ -765,16 +765,16 @@ function cartaoVista(){
   $("cdLista").innerHTML = ord.length ? ord.map(r => `<div class="row"><div>${esc(r.loja || r.item || "")}<small>${fmtDia(r.data)} · ${esc(r.categoria)}</small></div><div class="v ${isSaida(r) ? "" : "good"}">${isSaida(r) ? "" : "+"}${eur(num(r))}</div></div>`).join("") : '<div class="empty">Sem movimentos neste mês.</div>';
 }
 function compras(sai,allSai){
-  const comp = sai.filter(r => r.categoria === "Supermercado"), ct = soma(comp);
+  const T = talRows.filter(r => r.conta === space && isSaida(r)), comp = T.filter(r => r.data.startsWith(ym)), ct = soma(comp);
   const idas = new Set(comp.map(r => r.loja + "|" + r.data)).size;
-  $("kpis").innerHTML = `<div class="kpi"><b>${eur(ct)}</b><span>em supermercado</span></div><div class="kpi"><b>${idas}</b><span>${idas === 1 ? "ida" : "idas"}</span></div><div class="kpi"><b>${idas ? eur(ct/idas) : "–"}</b><span>ticket médio</span></div>`;
-  const T = talRows.filter(r => r.conta === space && isSaida(r)), det = T.filter(r => r.tipo && r.data.startsWith(ym)), dtt = soma(det);
+  $("kpis").innerHTML = `<div class="kpi"><b>${eur(ct)}</b><span>nos talões</span></div><div class="kpi"><b>${idas}</b><span>${idas === 1 ? "ida" : "idas"}</span></div><div class="kpi"><b>${idas ? eur(ct/idas) : "–"}</b><span>ticket médio</span></div>`;
+  const det = comp.filter(r => r.tipo), dtt = soma(det);
   $("tipos").innerHTML = barras(ordena(por(det,"tipo")), dtt) || '<div class="empty">Sem talões neste mês. Os talões só servem para analisar produtos e preços, não contam para o dinheiro.</div>';
   const lojas = {};
   comp.forEach(r => { const n = r.loja || "Sem loja", o = lojas[n] || (lojas[n] = {t:0,v:new Set()}); o.t += num(r); o.v.add(r.data); });
   const le = Object.entries(lojas).sort((a,b) => b[1].t - a[1].t);
-  $("lojas").innerHTML = le.length ? le.map(([n,o]) => `<button class="tap row" data-loja="${esc(n)}"><div>${esc(n)}<small>${o.v.size} ${o.v.size === 1 ? "ida" : "idas"}, ticket médio ${eur(o.t/o.v.size)}</small></div><div class="v">${eur(o.t)} <span class="mut">›</span></div></button>`).join("") : '<div class="empty">Sem compras neste mês.</div>';
-  const cmp = comparar(T.filter(r => r.categoria === "Supermercado"));
+  $("lojas").innerHTML = le.length ? le.map(([n,o]) => `<div class="row"><div>${esc(n)}<small>${o.v.size} ${o.v.size === 1 ? "ida" : "idas"}, ticket médio ${eur(o.t/o.v.size)}</small></div><div class="v">${eur(o.t)}</div></div>`).join("") : '<div class="empty">Sem talões neste mês.</div>';
+  const cmp = comparar(T);
   $("cmp").innerHTML = cmp.length ? cmp.slice(0,8).map(c => `<div class="row"><div>${esc(c.nome)}<small>${c.ls.map(([n,x]) => esc(n) + " " + eur(x.p)).join(", ")} (por ${esc(c.un)})</small></div><div class="v good">−${Math.round(c.dif*100)}%<small>${esc(c.ls[0][0])}</small></div></div>`).join("") : '<div class="empty">Precisas de talões de pelo menos duas lojas com os mesmos produtos.</div>';
   const top = ordena(por(det,"item")).slice(0,8);
   $("top").innerHTML = top.length ? top.map(([n,v]) => `<div class="row"><div>${esc(n)}</div><div class="v">${eur(v)} <span class="mut">${pct(v,dtt)}%</span></div></div>`).join("") : '<div class="empty">Sem dados.</div>';
