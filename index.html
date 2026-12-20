@@ -1532,6 +1532,7 @@ $("sentSeg").onclick = e => { if (e.target.dataset.s) setSent(e.target.dataset.s
 $("fab").onclick = () => { $("addPick").hidden = false; $("addManual").hidden = true; setSent("saida"); $("data").value = hoje().slice(0,7) === ym ? hoje() : ym + "-01"; $("serr").textContent = ""; abre("sheet"); };
 function setTab(t){
   tab = t;
+  if (t === "compras"){ const ms = talRows.filter(r => r.conta === "conjunta" && isSaida(r)).map(r => r.data.slice(0,7)).sort(); if (ms.length && !ms.includes(ym)) ym = ms[ms.length-1]; }
   [...$("nav").children].forEach(b => b.classList.toggle("on", b.dataset.t === (t === "cat" ? "resumo" : t)));
   ["resumo","compras","metas","mov","ativos","cartao","salario","casal","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
   render(); scrollTo(0,0);
