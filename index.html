@@ -439,8 +439,8 @@ const fmtLongo = d => dt(d).toLocaleDateString("pt-PT",{weekday:"short",day:"num
 const store = {get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }};
 const isSaida = r => r.sentido !== "entrada";
 const NEUTRO = "Empréstimo devolvido", CONTRIB = "Contribuição", APOIO = "Apoio à renda", DEVREN = "Reembolso de renda", SUBS = "Subsídio refeição", MEAL = "cartao_refeicao", neutro = r => r.categoria === NEUTRO || r.categoria === CONTRIB || r.categoria === SUBS;
-const CATS_S = ["Supermercado","Restaurantes e takeaway","Casa","Contas fixas","Transportes","Saúde","Ginásio","Cuidado pessoal","Roupa","Renda","Viagens","Natal","Lazer","Prozis","Tabaco","Transferências MB Way","Futebol","Traquinices",NEUTRO,"Outros"];
-const CATS_E = ["Salário","Transferência recebida","Reembolso",APOIO,DEVREN,CONTRIB,SUBS,NEUTRO,"Outras entradas"];
+const CATS_S = ["Supermercado","Restaurantes e takeaway","Casa","Contas fixas","Transportes","Saúde","Ginásio","Cuidado pessoal","Roupa","Renda","Viagens","Natal","Lazer","Prozis","Tabaco","Transferências MB Way","Futebol","Traquinices","Despesas profissionais","Educação","Impostos",NEUTRO,"Outros"];
+const CATS_E = ["Salário","Honorários","Transferência recebida","Reembolso",APOIO,DEVREN,CONTRIB,SUBS,NEUTRO,"Outras entradas"];
 
 let perfis = {};
 let rows = [], talRows = [], orcs = [], objs = [], ativos = [], hist = [], tals = [], thumbs = {}, lastQuote = 0, quoting = false, lastSnap = "", user = null, loaded = false, channel = null, pend = null;
