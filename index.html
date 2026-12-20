@@ -1358,7 +1358,7 @@ function ativosVista(){
     const alvo = hist.find(h => h.data >= shiftDia(hoje(),-30)) || hist[0];
     if (alvo.data < hoje()){ const x = tot-Number(alvo.valor); ins.push({tone:x >= 0 ? "good" : "bad", h:`${sg(x)} desde ${fmtDia(alvo.data)}`, p:"Variação do valor total dos ativos (inclui depósitos e levantamentos)."}); }
   }
-  $("atIns").innerHTML = ins.length ? ins.map(i => `<div class="in"><span class="g ${i.tone||""}">${i.g||({bad:"!",good:"✓"})[i.tone]||"●"}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`).join("") : `<div class="empty">Adiciona um ativo para começares a ver conclusões.</div>`;
+  { const f = i => `<div class="in"><span class="g ${i.tone||""}">${i.g||({bad:"!",good:"✓"})[i.tone]||"●"}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`; $("atIns").innerHTML = ins.length ? ins.slice(0,3).map(f).join("") + (ins.length > 3 ? `<details class="mais"><summary>Mais ${ins.length-3}</summary>${ins.slice(3).map(f).join("")}</details>` : "") : `<div class="empty">Adiciona um ativo para começares a ver conclusões.</div>`; }
   $("atHist").innerHTML = histSvg();
   { const sc = parseFloat(store.get("casa.saldoContas")), tem = !isNaN(sc), nov12 = shift(hoje().slice(0,7),-11);
     const P = rows.filter(r => r.conta === "pessoal" && !neutro(r) && r.data.slice(0,7) >= nov12), pp = soma(P.filter(r => !isSaida(r))) - soma(P.filter(isSaida));
