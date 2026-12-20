@@ -196,7 +196,7 @@ svg text{fill:var(--mut);font-size:9px}
   <section id="t-compras" hidden>
     <div class="kpis" id="kpis"></div>
     <h2>Em que produtos gastas</h2>
-    <div class="mut" style="font-size:13px;margin:-6px 0 10px">Vem dos talões. Não conta para o dinheiro que entra e sai: os totais vêm só dos extratos.</div>
+    <div class="mut" style="font-size:13px;margin:-6px 0 10px">Talões da conta conjunta. Vem dos talões. Não conta para o dinheiro que entra e sai: os totais vêm só dos extratos.</div>
     <div class="panel" id="tipos"></div>
     <h2>Por supermercado</h2>
     <div class="panel" id="lojas"></div>
@@ -547,7 +547,7 @@ function insights(sai,prevCmp,allSai,isNow,orcMap){
     const idas = new Set(comp.map(r => r.loja + "|" + r.data)).size;
     out.push({h:`${idas} ${idas === 1 ? "ida" : "idas"} ao supermercado`, p:`Ticket médio de ${eur(ct/idas)}.`});
   }
-  const sup = talRows.filter(r => r.conta === space && isSaida(r) && r.categoria === "Supermercado"), cmp = comparar(sup);
+  const sup = talRows.filter(r => r.conta === "conjunta" && isSaida(r) && r.categoria === "Supermercado"), cmp = comparar(sup);
   if (cmp.length){
     const c = cmp[0], bar = c.ls[0], cara = c.ls[c.ls.length-1];
     out.push({tone:"good", h:`${c.nome} é ${Math.round(c.dif*100)}% mais barato no ${bar[0]}`, p:`${eur(bar[1].p)} contra ${eur(cara[1].p)} no ${cara[0]}, por ${c.un}.`});
@@ -765,7 +765,7 @@ function cartaoVista(){
   $("cdLista").innerHTML = ord.length ? ord.map(r => `<div class="row"><div>${esc(r.loja || r.item || "")}<small>${fmtDia(r.data)} · ${esc(r.categoria)}</small></div><div class="v ${isSaida(r) ? "" : "good"}">${isSaida(r) ? "" : "+"}${eur(num(r))}</div></div>`).join("") : '<div class="empty">Sem movimentos neste mês.</div>';
 }
 function compras(sai,allSai){
-  const T = talRows.filter(r => r.conta === space && isSaida(r)), comp = T.filter(r => r.data.startsWith(ym)), ct = soma(comp);
+  const T = talRows.filter(r => r.conta === "conjunta" && isSaida(r)), comp = T.filter(r => r.data.startsWith(ym)), ct = soma(comp);
   const idas = new Set(comp.map(r => r.loja + "|" + r.data)).size;
   $("kpis").innerHTML = `<div class="kpi"><b>${eur(ct)}</b><span>nos talões</span></div><div class="kpi"><b>${idas}</b><span>${idas === 1 ? "ida" : "idas"}</span></div><div class="kpi"><b>${idas ? eur(ct/idas) : "–"}</b><span>ticket médio</span></div>`;
   const det = comp.filter(r => r.tipo), dtt = soma(det);
@@ -1196,11 +1196,11 @@ $("pv").onclick = () => {
   if (!itens.length){ $("ierr").textContent = "O bloco não tem itens."; return; }
   pend = itens.map(i => ({data:i.data || d.data || hoje(), loja:i.loja || d.loja || null, categoria:i.categoria || d.categoria || "Supermercado", tipo:i.tipo || null, item:i.item || null, valor:Number(i.valor), quantidade:i.qtd ?? null, unidade:i.unidade || null, preco_unitario:i.preco_unit ?? null, origem:d.origem || "talao"}));
   if (pend.some(p => !isFinite(p.valor))){ $("ierr").textContent = "Há um valor inválido no bloco."; pend = null; return; }
-  $("pvo").innerHTML = `<div class="okm">${pend.length} linhas, total ${eur(soma(pend))}, para a ${space === "conjunta" ? "conta conjunta" : "conta pessoal"}. Confirma se bate com o talão.</div><button class="btn" id="gravar">Guardar tudo</button>`;
+  $("pvo").innerHTML = `<div class="okm">${pend.length} linhas, total ${eur(soma(pend))}, para a ${pend[0].origem === "talao" || space === "conjunta" ? "conta conjunta" : "conta pessoal"}. Confirma se bate com o talão.</div><button class="btn" id="gravar">Guardar tudo</button>`;
 };
 $("pvo").onclick = async e => {
   if (e.target.id !== "gravar" || !pend) return;
-  const {error} = await sb.from("despesas").insert(pend.map(p => ({...p, conta:space})));
+  const {error} = await sb.from("despesas").insert(pend.map(p => ({...p, conta: p.origem === "talao" ? "conjunta" : space})));
   if (error){ $("ierr").textContent = "Não foi possível guardar: " + error.message; return; }
   pend = null; $("pvo").innerHTML = '<div class="okm">Guardado.</div>'; $("imp").value = ""; carregar();
 };
