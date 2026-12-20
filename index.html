@@ -415,7 +415,11 @@ svg text{fill:var(--mut);font-size:9px}
 </div>
 <div id="tip" hidden></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+window.addEventListener("error", function(e){ try{ var d=document.getElementById("errBanner"); if(!d){ d=document.createElement("div"); d.id="errBanner"; d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#fee2e2;color:#7f1d1d;font:13px/1.4 system-ui;padding:10px 12px;white-space:pre-wrap"; document.body.appendChild(d);} d.textContent="Erro: "+(e.message||"desconhecido")+" ("+String(e.filename||"").split("/").pop()+":"+e.lineno+")"; }catch(_){} });
+</script>
+<script src="supabase.js"></script>
+<script>if(!window.supabase){document.body.insertAdjacentHTML("afterbegin",'<div style="padding:24px;font:16px system-ui">Não foi possível carregar a aplicação. Fecha e volta a abrir.</div>')}</script>
 <script>
 const sb = supabase.createClient("https://ehdeegnryolkfzpqymdh.supabase.co","sb_publishable_eQo1sn3lg9666qEmTQ41Ag_QQhmi_9x");
 const $ = id => document.getElementById(id);
