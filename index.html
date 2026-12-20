@@ -418,6 +418,7 @@ svg text{fill:var(--mut);font-size:9px}
 <script>
 window.addEventListener("error", function(e){ try{ var d=document.getElementById("errBanner"); if(!d){ d=document.createElement("div"); d.id="errBanner"; d.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99999;background:#fee2e2;color:#7f1d1d;font:13px/1.4 system-ui;padding:10px 12px;white-space:pre-wrap"; document.body.appendChild(d);} d.textContent="Erro: "+(e.message||"desconhecido")+" ("+String(e.filename||"").split("/").pop()+":"+e.lineno+")"; }catch(_){} });
 </script>
+<script>window.addEventListener("unhandledrejection", function(e){ try{ var r=e.reason; if(window.__verErros){ alert("Erro: "+((r&&r.message)||r)); } }catch(_){} });</script>
 <script src="supabase.js"></script>
 <script>if(!window.supabase){document.body.insertAdjacentHTML("afterbegin",'<div style="padding:24px;font:16px system-ui">Não foi possível carregar a aplicação. Fecha e volta a abrir.</div>')}</script>
 <script>
@@ -1120,9 +1121,15 @@ function pendentes(){
   });
 }
 $("pendBox").onclick = async e => {
-  const b = e.target.closest("[data-tdel]"); if (!b) return;
+  const b = e.target.closest("[data-tdel]"); if (!b || b.disabled) return;
   const t = tals.find(x => x.id === b.dataset.tdel); if (!t) return;
-  await sb.storage.from("taloes").remove([t.caminho]); await sb.from("taloes_pendentes").delete().eq("id",t.id); carregar();
+  b.disabled = true; b.textContent = "A remover…";
+  try {
+    try { await limite(sb.storage.from("taloes").remove([t.caminho]), 15000, "ficheiro"); } catch(_){}
+    const r = await limite(sb.from("taloes_pendentes").delete().eq("id",t.id), 20000, "A base de dados demorou demasiado a responder");
+    if (r.error) throw r.error;
+    tals = tals.filter(x => x.id !== t.id); render(); carregar();
+  } catch(err){ b.disabled = false; b.textContent = "Remover"; alert("Não foi possível remover: " + (err.message || err)); }
 };
 const limite = (p,ms,msg) => Promise.race([p, new Promise((_,ko) => setTimeout(() => ko(new Error(msg)), ms))]);
 async function reduz(file){
@@ -1159,16 +1166,23 @@ $("pkMan").onclick = () => { $("addPick").hidden = true; $("addManual").hidden =
 $("pkBack").onclick = () => { $("addPick").hidden = false; $("addManual").hidden = true; };
 $("tsave").onclick = async () => {
   const fs = fotos; if (!fs.length){ $("terr").textContent = "Escolhe ou tira uma fotografia."; return; }
-  const btn = $("tsave"); btn.disabled = true; btn.textContent = "A enviar…"; $("terr").textContent = "";
+  const btn = $("tsave"); btn.disabled = true; $("terr").textContent = "";
+  const passo = t => { btn.textContent = t; };
   try {
+    let n = 0;
     for (const f of fs){
-      btn.textContent = "A preparar…"; const blob = await limite(reduz(f), 30000, "A fotografia demorou demasiado a preparar"); btn.textContent = "A enviar…"; const caminho = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
-      const up = await limite(sb.storage.from("taloes").upload(caminho, blob, {contentType:"image/jpeg"}), 90000, "O envio demorou demasiado (verifica a ligação)"); if (up.error) throw up.error;
+      n++; const pre = fs.length > 1 ? `(${n}/${fs.length}) ` : "";
+      passo(pre + "1/3 A preparar…");
+      let blob; try { blob = await limite(reduz(f), 12000, "demorou"); } catch(_){ blob = f; }
+      const caminho = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+      passo(pre + "2/3 A enviar…");
+      const up = await limite(sb.storage.from("taloes").upload(caminho, blob, {contentType:"image/jpeg"}), 90000, "O envio da fotografia demorou demasiado (verifica a ligação)"); if (up.error) throw up.error;
+      passo(pre + "3/3 A registar…");
       const tt = parseFloat($("ttotal").value);
       const r = await limite(sb.from("taloes_pendentes").insert({conta:$("tconta").value, caminho, loja:$("tloja").value.trim() || null, total:fs.length === 1 && tt >= 0 ? tt : null}), 30000, "O registo demorou demasiado");
-      if (r.error){ await sb.storage.from("taloes").remove([caminho]); throw r.error; }
+      if (r.error){ try { await sb.storage.from("taloes").remove([caminho]); } catch(_){} throw r.error; }
     }
-    $("tld").close(); setTab("mov"); carregar();
+    fotos = []; $("tld").close(); setTab("mov"); carregar();
   } catch(e){ $("terr").textContent = "Não foi possível enviar: " + (e.message || e); }
   btn.disabled = false; btn.textContent = "Enviar";
 };
