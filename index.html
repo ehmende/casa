@@ -1120,22 +1120,31 @@ $("pendBox").onclick = async e => {
   const t = tals.find(x => x.id === b.dataset.tdel); if (!t) return;
   await sb.storage.from("taloes").remove([t.caminho]); await sb.from("taloes_pendentes").delete().eq("id",t.id); carregar();
 };
-function reduz(file){
+const limite = (p,ms,msg) => Promise.race([p, new Promise((_,ko) => setTimeout(() => ko(new Error(msg)), ms))]);
+async function reduz(file){
+  const k0 = 1800;
+  const desenha = (src,w,h) => new Promise((ok,ko) => {
+    const k = Math.min(1, k0/Math.max(w,h)), c = document.createElement("canvas");
+    c.width = Math.round(w*k); c.height = Math.round(h*k);
+    c.getContext("2d").drawImage(src,0,0,c.width,c.height);
+    c.toBlob(b => b ? ok(b) : ko(new Error("Imagem inválida")), "image/jpeg", .8);
+  });
+  if (window.createImageBitmap){
+    try { const bm = await createImageBitmap(file); const r = await desenha(bm,bm.width,bm.height); if (bm.close) bm.close(); return r; } catch(e){}
+  }
   return new Promise((ok,ko) => {
     const url = URL.createObjectURL(file), im = new Image();
-    im.onload = () => {
-      const k = Math.min(1, 1800/Math.max(im.width,im.height)), c = document.createElement("canvas");
-      c.width = Math.round(im.width*k); c.height = Math.round(im.height*k);
-      c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(url);
-      c.toBlob(b => b ? ok(b) : ko(new Error("Imagem inválida")), "image/jpeg", .8);
-    };
+    im.onload = () => { URL.revokeObjectURL(url); desenha(im,im.naturalWidth || im.width,im.naturalHeight || im.height).then(ok,ko); };
     im.onerror = () => { URL.revokeObjectURL(url); ko(new Error("Não consegui abrir a imagem")); };
     im.src = url;
   });
 }
 let fotos = [];
-function escolhidas(inp){
-  fotos = [...inp.files]; inp.value = ""; if (!fotos.length) return;
+async function escolhidas(inp){
+  const fl = [...inp.files]; if (!fl.length) return;
+  try { fotos = await limite(Promise.all(fl.map(async f => new Blob([await f.arrayBuffer()], {type:f.type || "image/jpeg"}))), 30000, "Não consegui ler a fotografia"); }
+  catch(e){ inp.value = ""; alert("Não consegui ler a fotografia. Tenta outra vez ou escolhe da galeria."); return; }
+  inp.value = ""; if (!fotos.length) return;
   $("sheet").close(); $("tinfo").textContent = fotos.length === 1 ? "1 fotografia pronta a enviar." : fotos.length + " fotografias prontas a enviar.";
   $("tconta").value = space; $("tloja").value = ""; $("ttotal").value = ""; $("terr").textContent = ""; abre("tld");
 }
@@ -1149,10 +1158,10 @@ $("tsave").onclick = async () => {
   const btn = $("tsave"); btn.disabled = true; btn.textContent = "A enviar…"; $("terr").textContent = "";
   try {
     for (const f of fs){
-      const blob = await reduz(f), caminho = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
-      const up = await sb.storage.from("taloes").upload(caminho, blob, {contentType:"image/jpeg"}); if (up.error) throw up.error;
+      btn.textContent = "A preparar…"; const blob = await limite(reduz(f), 30000, "A fotografia demorou demasiado a preparar"); btn.textContent = "A enviar…"; const caminho = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+      const up = await limite(sb.storage.from("taloes").upload(caminho, blob, {contentType:"image/jpeg"}), 90000, "O envio demorou demasiado (verifica a ligação)"); if (up.error) throw up.error;
       const tt = parseFloat($("ttotal").value);
-      const r = await sb.from("taloes_pendentes").insert({conta:$("tconta").value, caminho, loja:$("tloja").value.trim() || null, total:fs.length === 1 && tt >= 0 ? tt : null});
+      const r = await limite(sb.from("taloes_pendentes").insert({conta:$("tconta").value, caminho, loja:$("tloja").value.trim() || null, total:fs.length === 1 && tt >= 0 ? tt : null}), 30000, "O registo demorou demasiado");
       if (r.error){ await sb.storage.from("taloes").remove([caminho]); throw r.error; }
     }
     $("tld").close(); setTab("mov"); carregar();
