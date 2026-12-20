@@ -705,9 +705,9 @@ function mesAtual(all){
   let h = `<h2>Este mês</h2><div class="panel"><div class="row"><div>Gasto até hoje<small>dia ${dia} de ${dm}</small></div><div class="v">${eur(gasto)}</div></div>`;
   if (dia >= 5 && media) h += `<div class="row"><div>Previsão para o fim do mês<small>ao ritmo atual · média dos meses anteriores ${eur(media)}</small></div><div class="v ${fut > media*1.1 ? "bad" : fut < media*.9 ? "good" : ""}">${eur(fut)}</div></div>`;
   if (prevAteHoje > 0){ const d = gasto - prevAteHoje; h += `<div class="row"><div>Face ao mês passado, à mesma data<small>${eur(prevAteHoje)} até ao dia ${dia}</small></div><div class="v ${d > 0 ? "bad" : "good"}">${d > 0 ? "+" : "−"}${eur(Math.abs(d))}</div></div>`; }
-  const cc = por(cur,"categoria"), cp = por(sai.filter(r => r.data.slice(0,7) === prev1),"categoria");
-  const dif = Object.keys(cc).map(k => [k, cc[k] - (cp[k]||0)]).filter(x => Math.abs(x[1]) >= 20 && prev1T > 0).sort((x,y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0,3);
-  if (dif.length) h += `<div class="sub2" style="margin:10px 0 2px">Maiores diferenças por categoria face ao mês passado (completo)</div>` + dif.map(([k,v]) => `<div class="row"><div>${esc(k)}</div><div class="v ${v > 0 ? "bad" : "good"}">${v > 0 ? "+" : "−"}${eur(Math.abs(v))}</div></div>`).join("");
+  const cc = por(cur,"categoria"), cp = por(sai.filter(r => r.data.slice(0,7) === prev1 && +r.data.slice(8,10) <= dia),"categoria");
+  const dif = [...new Set([...Object.keys(cc), ...Object.keys(cp)])].map(k => [k, (cc[k]||0) - (cp[k]||0)]).filter(x => Math.abs(x[1]) >= 20 && prev1T > 0).sort((x,y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0,3);
+  if (dif.length) h += `<div class="sub2" style="margin:10px 0 2px">Maiores diferenças por categoria face ao mês passado, à mesma data</div>` + dif.map(([k,v]) => `<div class="row"><div>${esc(k)}</div><div class="v ${v > 0 ? "bad" : "good"}">${v > 0 ? "+" : "−"}${eur(Math.abs(v))}</div></div>`).join("");
   return h + "</div>";
 }
 const secc = (t,sub,corpo,aberto) => `<details class="sec"${aberto ? " open" : ""}><summary><span><b>${t}</b><small>${sub}</small></span></summary><div class="ab">${corpo}</div></details>`;
