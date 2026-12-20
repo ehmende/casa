@@ -95,6 +95,23 @@ label{font-size:13px;color:var(--mut)}
 .lg i{width:12px;height:12px;border-radius:4px;flex:none}
 .lg span{flex:1;min-width:0}.lg b{font-variant-numeric:tabular-nums}.lg em{font-style:normal;color:var(--mut);font-size:13px;width:38px;text-align:right}
 .lg[data-cat]::after{content:"›";color:var(--mut)}
+details.mais>summary{padding:12px 16px;font-size:14px;color:var(--mut);cursor:pointer;border-top:1px solid var(--gr)}
+details.sec{background:var(--sf);border:1px solid var(--ring);border-radius:14px;margin:0 0 10px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+details.sec>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;cursor:pointer}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary>span{flex:1;min-width:0}
+details.sec>summary b{font-size:15px;font-weight:650;display:block}
+details.sec>summary small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+details.sec>summary::after{content:"›";font-size:22px;color:var(--mut);transform:rotate(90deg);transition:transform .15s}
+details.sec[open]>summary::after{transform:rotate(-90deg)}
+details.sec>.ab{padding:0 16px 14px;border-top:1px solid var(--gr)}
+.wk{display:flex;align-items:flex-end;gap:8px;height:120px;padding-top:8px}
+.wk div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.wk i{font-style:normal;font-size:10px;color:var(--mut);margin-bottom:3px;white-space:nowrap}
+.wk span{width:100%;border-radius:4px 4px 0 0;background:var(--sx)}
+.wk em{font-style:normal;font-size:11px;color:var(--mut);margin-top:5px}
+.wk div.top em{color:var(--tx);font-weight:700}
+.mm{position:relative}.mm .avg{position:absolute;left:0;right:0;border-top:1.5px dashed var(--mut);opacity:.55;pointer-events:none}
 details.todas{margin-top:10px;border-top:1px solid var(--gr);padding-top:10px}
 details.todas summary{font-size:14px;color:var(--mut);cursor:pointer;padding:4px 0}
 .seg{display:flex;background:var(--gr);border-radius:10px;padding:3px;margin-bottom:12px}
@@ -691,25 +708,28 @@ function mesAtual(all){
   if (dif.length) h += `<div class="sub2" style="margin:10px 0 2px">Maiores diferenças por categoria face ao mês passado (completo)</div>` + dif.map(([k,v]) => `<div class="row"><div>${esc(k)}</div><div class="v ${v > 0 ? "bad" : "good"}">${v > 0 ? "+" : "−"}${eur(Math.abs(v))}</div></div>`).join("");
   return h + "</div>";
 }
+const secc = (t,sub,corpo,aberto) => `<details class="sec"${aberto ? " open" : ""}><summary><span><b>${t}</b><small>${sub}</small></span></summary><div class="ab">${corpo}</div></details>`;
 function extraResumo(all){
   const [a,z] = faixa(), rs = all.filter(r => { const m = r.data.slice(0,7); return m >= a && m <= z; });
   const sai = rs.filter(isSaida), ent = rs.filter(r => !isSaida(r));
   if (!sai.length){ $("extra").innerHTML = ""; return; }
   const tot = soma(sai); let h = mesAtual(all);
+  const rowE = r => `<button class="tap row" data-edit="${r.id}"><span class="ct">${ico(r.categoria)}<span>${esc(r.item || r.loja || r.categoria)}<small>${fmtDia(r.data)} ${r.data.slice(0,4)} · ${esc(r.categoria)}</small></span></span><span class="v">${eur(num(r))}</span></button>`;
+  const out = sai.filter(r => r.categoria === "Outros").sort((x,y) => num(y)-num(x));
+  if (out.length >= 3) h += `<h2>Por rever</h2><div class="panel"><div class="row"><span class="mut" style="font-size:13px">${out.length} movimentos em "Outros" somam ${eur(soma(out))}. Toca para os pôr numa categoria.</span></div>${out.slice(0,5).map(rowE).join("")}</div>`;
+  h += `<h2>Ver mais</h2>`;
   const lj = {}; sai.forEach(r => { if (!r.loja) return; const o = lj[r.loja] || (lj[r.loja] = {v:0,d:new Set()}); o.v += num(r); o.d.add(r.data); });
   const top = Object.entries(lj).sort((x,y) => y[1].v - x[1].v).slice(0,6);
-  if (top.length) h += `<h2>Onde gastas mais</h2><div class="panel">${top.map(([n,o]) => `<button class="tap row" data-lj="${esc(n)}"><span>${esc(n)}<small>${o.d.size} ${o.d.size === 1 ? "dia" : "dias"} · ${pct(o.v,tot)}% do total</small></span><span class="v">${eur(o.v)}</span></button>`).join("")}</div>`;
+  if (top.length) h += secc("Onde gastas mais", `${esc(top[0][0])} lidera com ${eur(top[0][1].v)}`, top.map(([n,o]) => `<button class="tap row" data-lj="${esc(n)}"><span>${esc(n)}<small>${o.d.size} ${o.d.size === 1 ? "dia" : "dias"} · ${pct(o.v,tot)}% do total</small></span><span class="v">${eur(o.v)}</span></button>`).join(""));
   const mx = [...sai].sort((x,y) => num(y)-num(x)).slice(0,5);
-  const out = sai.filter(r => r.categoria === "Outros").sort((x,y) => num(y)-num(x));
-  if (out.length >= 3){ h += `<h2>Por rever</h2><div class="panel"><div class="row"><span class="mut" style="font-size:13px">${out.length} movimentos em "Outros" somam ${eur(soma(out))}. Toca para os pôr numa categoria.</span></div>${out.slice(0,5).map(r => `<button class="tap row" data-edit="${r.id}"><span class="ct">${ico(r.categoria)}<span>${esc(r.item || r.loja || r.categoria)}<small>${fmtDia(r.data)} ${r.data.slice(0,4)}</small></span></span><span class="v">${eur(num(r))}</span></button>`).join("")}</div>`; }
-  h += `<h2>Maiores despesas</h2><div class="panel">${mx.map(r => `<button class="tap row" data-edit="${r.id}"><span class="ct">${ico(r.categoria)}<span>${esc(r.item || r.loja || r.categoria)}<small>${fmtDia(r.data)} ${r.data.slice(0,4)} · ${esc(r.categoria)}</small></span></span><span class="v">${eur(num(r))}</span></button>`).join("")}</div>`;
+  h += secc("Maiores despesas", `A maior: ${eur(num(mx[0]))}`, mx.map(rowE).join(""));
   const fx = fixos(all.filter(isSaida));
   if (fx.length){ const tf = fx.reduce((x,o) => x + o.mensal, 0);
-    h += `<h2>Despesas fixas e subscrições</h2><div class="panel"><div class="sub2" style="margin:0 0 10px">Pagamentos que se repetem todos os meses: cerca de <b style="color:var(--tx)">${eur(tf)}</b> por mês.</div>${fx.slice(0,8).map(o => `<div class="row"><div>${esc(o.nome)}<small>há ${o.n} meses</small></div><div class="v">${eur(o.mensal)}<small>por mês</small></div></div>`).join("")}</div>`; }
+    h += secc("Despesas fixas e subscrições", `cerca de ${eur(tf)} por mês`, fx.slice(0,8).map(o => `<div class="row"><div>${esc(o.nome)}<small>há ${o.n} meses</small></div><div class="v">${eur(o.mensal)}<small>por mês</small></div></div>`).join("")); }
   const dw = Array(7).fill(0); sai.forEach(r => { dw[dt(r.data).getDay()] += num(r); });
   const ord = [1,2,3,4,5,6,0], mxw = Math.max(...dw, 1), best = ord.reduce((b,i) => dw[i] > dw[b] ? i : b, 1);
-  h += `<h2>Em que dia da semana gastas</h2><div class="panel"><div class="sub2" style="margin:0 0 10px">${DIAS_SEM[best]} é o dia em que mais gastas: ${pct(dw[best],tot)}% do total.</div>${ord.map(i => `<div class="br"><div class="brl"><span>${DIAS_SEM[i]}</span><span><b>${eur(dw[i])}</b><i>${pct(dw[i],tot)}%</i></span></div><div class="trk"><div class="fill" style="width:${dw[i]/mxw*100}%;${i === best ? "" : "opacity:.55"}"></div></div></div>`).join("")}</div>`;
-  if (ent.length) h += `<h2>De onde vem o dinheiro</h2><div class="panel">${barras(ordena(por(ent,"categoria")), soma(ent), null, false)}</div>`;
+  h += secc("Em que dia da semana gastas", `${DIAS_SEM[best]} é o dia mais caro (${pct(dw[best],tot)}%)`, `<div class="wk">${ord.map(i => `<div class="${i === best ? "top" : ""}" title="${DIAS_SEM[i]}: ${eur(dw[i])}"><i>${i === best ? kfmt(dw[i]) : ""}</i><span style="height:${Math.max(3,dw[i]/mxw*86)}px;${i === best ? "" : "opacity:.5"}"></span><em>${esc(DIAS_SEM[i].slice(0,3))}</em></div>`).join("")}</div>`);
+  if (ent.length) h += secc("De onde vem o dinheiro", `${eur(soma(ent))} no período`, barras(ordena(por(ent,"categoria")), soma(ent), null, false));
   $("extra").innerHTML = h;
 }
 $("extra").onclick = e => { const l = e.target.closest("[data-lj]"); if (l){ abreLoja(l.dataset.lj); return; } const ed = e.target.closest("[data-edit]"); if (ed) abreEdicao(ed.dataset.edit); };
@@ -853,7 +873,8 @@ function resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap){
   $("stats").hidden = !ent.length;
   $("stats").innerHTML = ent.length ? `<div><b>${eur(e)}</b><span>entrou</span></div><div><b>${eur(tot)}</b><span>saiu</span></div><div><b class="${saldo >= 0 ? "good" : "bad"}">${saldo >= 0 ? "+" : "−"}${eur(Math.abs(saldo))}</b><span>${ctr ? "saldo depois da casa" : "saldo do mês"}</span></div>` : "";
   const ins = insights(sai,prevCmp,allSai,isNow,orcMap).slice(0,8), gl = {bad:"▲",good:"▼"};
-  $("ins").innerHTML = ins.length ? ins.map(i => `<div class="in"><span class="g ${i.tone||""}">${i.g||gl[i.tone]||"●"}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`).join("")
+  const insH = i => `<div class="in"><span class="g ${i.tone||""}">${i.g||gl[i.tone]||"●"}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`;
+  $("ins").innerHTML = ins.length ? ins.slice(0,3).map(insH).join("") + (ins.length > 3 ? `<details class="mais"><summary>Mais ${ins.length-3}</summary>${ins.slice(3).map(insH).join("")}</details>` : "")
     : `<div class="empty">${loaded ? "Ainda não há despesas neste mês. Carrega no + para adicionar a primeira." : "A carregar…"}</div>`;
   $("diario").innerHTML = diario(sai);
   const spent = por(sai,"categoria"); Object.keys(orcMap).forEach(c => { if (!(c in spent)) spent[c] = 0; });
@@ -890,7 +911,8 @@ function resumoP(all){
     if (ma){ const d = Math.round((mu/ma-1)*100); ins.push({g:d > 0 ? "▲" : "▼", tone:d > 0 ? "bad" : "good", h:`Nos últimos 3 meses gastas ${Math.abs(d)}% ${d > 0 ? "mais" : "menos"} por mês`, p:`${eur(mu)} por mês, contra ${eur(ma)} nos 3 meses antes.`}); }
   }
   if (ent.length && base.length){ const sm = (e - tot - ctr)/ms.length; ins.push({g:sm >= 0 ? "✓" : "▲", tone:sm >= 0 ? "good" : "bad", h:`${sm >= 0 ? "Sobram" : "Faltam"} ${eur(Math.abs(sm))} por mês em média`, p: ctr ? `Entradas menos despesas e menos ${eur(ctr)} que enviaste para a conta conjunta.` : "Entradas menos despesas, sem contar movimentos entre contas."}); if (ctr) ins.push({g:"●", h:`Enviaste ${eur(ctr)} para a casa`, p:`${eur(ctr/ms.length)} por mês, ${Math.round(ctr/e*100)}% do que entrou. Não conta como despesa pessoal para não duplicar com a conta conjunta.`}); if (e > 0) ins.push({g:"●", tone:saldo >= 0 ? "good" : "bad", h:saldo >= 0 ? `Poupas ${Math.round(saldo/e*100)}% do que entra` : `Gastas ${Math.round(tot/e*100)}% do que entra`, p:`${eur(e)} entraram, ${eur(tot)} saíram${ctr ? " e " + eur(ctr) + " foram para a casa" : ""} neste período.`}); }
-  $("ins").innerHTML = ins.length ? ins.map(i => `<div class="in"><span class="g ${i.tone||""}">${i.g}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`).join("") : '<div class="empty">Ainda não há dados.</div>';
+  const insH = i => `<div class="in"><span class="g ${i.tone||""}">${i.g}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`;
+  $("ins").innerHTML = ins.length ? ins.slice(0,3).map(insH).join("") + (ins.length > 3 ? `<details class="mais"><summary>Mais ${ins.length-3}</summary>${ins.slice(3).map(insH).join("")}</details>` : "") : '<div class="empty">Ainda não há dados.</div>';
 }
 function resumoVis(all,orcMap){
   [...$("perSeg").children].forEach(b => b.classList.toggle("on", b.dataset.per === per));
@@ -908,7 +930,8 @@ function resumoVis(all,orcMap){
     $("mm").innerHTML = ms.map(m => { const v = pm[m]||0, ok = m >= a && m <= z, h = v ? Math.max(3, v/mx*100) : 2;
       return `<button data-m="${m}" class="${ok ? "" : "dim"}${per === "mes" && m === ym ? " sel" : ""}" aria-label="${esc(mesCurto(m))}: ${eur(v)}"><span class="v">${v ? kfmt(v) : ""}</span><span class="b" style="height:${h}px"></span><span class="l">${esc(mAbrev(m).slice(0,3))}</span></button>`; }).join("");
     const comp = ms.filter(m => m < ag && pm[m]), md = comp.length ? comp.reduce((x,m) => x + pm[m], 0)/comp.length : 0;
-    $("mmNota").textContent = (md ? `Média de ${eur(md)} por mês (meses completos). ` : "") + "Toca num mês para ver só esse mês.";
+    if (md){ const hb = Math.max(3, md/mx*100); $("mm").insertAdjacentHTML("beforeend", `<div class="avg" style="bottom:${(17+hb).toFixed(0)}px"></div>`); }
+    $("mmNota").textContent = (md ? `Linha tracejada: média de ${eur(md)} por mês. ` : "") + "Toca num mês para ver só esse mês.";
   }
   const rs = all.filter(r => { const m = r.data.slice(0,7); return m >= a && m <= z; }).filter(isSaida);
   const sp = por(rs,"categoria"), es = ordena(sp), tot = soma(rs);
