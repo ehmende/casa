@@ -179,6 +179,7 @@ svg text{fill:var(--mut);font-size:9px}
   <section id="t-compras" hidden>
     <div class="kpis" id="kpis"></div>
     <h2>Em que produtos gastas</h2>
+    <div class="mut" style="font-size:13px;margin:-6px 0 10px">Vem dos talões. Não conta para o dinheiro que entra e sai: os totais vêm só dos extratos.</div>
     <div class="panel" id="tipos"></div>
     <h2>Por supermercado</h2>
     <div class="panel" id="lojas"></div>
@@ -421,7 +422,7 @@ const NEUTRO = "Empréstimo devolvido", CONTRIB = "Contribuição", APOIO = "Apo
 const CATS_S = ["Supermercado","Restaurantes e takeaway","Casa","Contas fixas","Transportes","Saúde","Ginásio","Cuidado pessoal","Roupa","Renda","Viagens","Natal","Lazer","Prozis","Tabaco","Transferências MB Way","Futebol","Traquinices",NEUTRO,"Outros"];
 const CATS_E = ["Salário","Transferência recebida","Reembolso",APOIO,DEVREN,CONTRIB,SUBS,NEUTRO,"Outras entradas"];
 
-let rows = [], orcs = [], objs = [], ativos = [], hist = [], tals = [], thumbs = {}, lastQuote = 0, quoting = false, lastSnap = "", user = null, loaded = false, channel = null, pend = null;
+let rows = [], talRows = [], orcs = [], objs = [], ativos = [], hist = [], tals = [], thumbs = {}, lastQuote = 0, quoting = false, lastSnap = "", user = null, loaded = false, channel = null, pend = null;
 let space = store.get("casa.conta") === "pessoal" ? "pessoal" : "conjunta";
 let lojaSel = null, catSel = null, catPer = "mes", catLoja = null, prevTab = "resumo", rendaLiq = false;
 let tab = "resumo", ym = hoje().slice(0,7), sent = "saida", editId = null, editOrc = null, editObj = null, busca = "";
@@ -440,7 +441,7 @@ function ecra(session){
       .on("postgres_changes",{event:"*",schema:"public",table:"ativos"},carregar)
       .on("postgres_changes",{event:"*",schema:"public",table:"taloes_pendentes"},carregar)
       .subscribe();
-  } else if (channel){ sb.removeChannel(channel); channel = null; rows = []; orcs = []; objs = []; ativos = []; hist = []; tals = []; loaded = false; }
+  } else if (channel){ sb.removeChannel(channel); channel = null; rows = []; talRows = []; orcs = []; objs = []; ativos = []; hist = []; tals = []; loaded = false; }
 }
 async function carregar(){
   const [d,o,g,at,hi,tp] = await Promise.all([
@@ -452,7 +453,7 @@ async function carregar(){
     sb.from("taloes_pendentes").select("*").eq("estado","pendente").order("criado_em")
   ]);
   if (d.error){ $("aerr").textContent = "Não foi possível carregar: " + d.error.message; return; }
-  rows = d.data || []; orcs = o.data || []; objs = g.data || []; ativos = at.data || []; hist = hi.data || []; tals = tp.data || []; loaded = true; render(); cotar(false);
+  const tudo = d.data || []; rows = tudo.filter(r => r.origem !== "talao"); talRows = tudo.filter(r => r.origem === "talao"); orcs = o.data || []; objs = g.data || []; ativos = at.data || []; hist = hi.data || []; tals = tp.data || []; loaded = true; render(); cotar(false);
 }
 function preencheCats(sel,list,cur){ sel.innerHTML = list.map(c => `<option${c === cur ? " selected" : ""}>${esc(c)}</option>`).join(""); }
 
@@ -528,7 +529,7 @@ function insights(sai,prevCmp,allSai,isNow,orcMap){
     const idas = new Set(comp.map(r => r.loja + "|" + r.data)).size;
     out.push({h:`${idas} ${idas === 1 ? "ida" : "idas"} ao supermercado`, p:`Ticket médio de ${eur(ct/idas)}.`});
   }
-  const sup = allSai.filter(r => r.categoria === "Supermercado"), cmp = comparar(sup);
+  const sup = talRows.filter(r => r.conta === space && isSaida(r) && r.categoria === "Supermercado"), cmp = comparar(sup);
   if (cmp.length){
     const c = cmp[0], bar = c.ls[0], cara = c.ls[c.ls.length-1];
     out.push({tone:"good", h:`${c.nome} é ${Math.round(c.dif*100)}% mais barato no ${bar[0]}`, p:`${eur(bar[1].p)} contra ${eur(cara[1].p)} no ${cara[0]}, por ${c.un}.`});
@@ -691,13 +692,13 @@ function compras(sai,allSai){
   const comp = sai.filter(r => r.categoria === "Supermercado"), ct = soma(comp);
   const idas = new Set(comp.map(r => r.loja + "|" + r.data)).size;
   $("kpis").innerHTML = `<div class="kpi"><b>${eur(ct)}</b><span>em supermercado</span></div><div class="kpi"><b>${idas}</b><span>${idas === 1 ? "ida" : "idas"}</span></div><div class="kpi"><b>${idas ? eur(ct/idas) : "–"}</b><span>ticket médio</span></div>`;
-  const det = comp.filter(r => r.tipo), dtt = soma(det);
-  $("tipos").innerHTML = barras(ordena(por(det,"tipo")), dtt) || '<div class="empty">Sem talões detalhados neste mês.</div>';
+  const T = talRows.filter(r => r.conta === space && isSaida(r)), det = T.filter(r => r.tipo && r.data.startsWith(ym)), dtt = soma(det);
+  $("tipos").innerHTML = barras(ordena(por(det,"tipo")), dtt) || '<div class="empty">Sem talões neste mês. Os talões só servem para analisar produtos e preços, não contam para o dinheiro.</div>';
   const lojas = {};
   comp.forEach(r => { const n = r.loja || "Sem loja", o = lojas[n] || (lojas[n] = {t:0,v:new Set()}); o.t += num(r); o.v.add(r.data); });
   const le = Object.entries(lojas).sort((a,b) => b[1].t - a[1].t);
   $("lojas").innerHTML = le.length ? le.map(([n,o]) => `<button class="tap row" data-loja="${esc(n)}"><div>${esc(n)}<small>${o.v.size} ${o.v.size === 1 ? "ida" : "idas"}, ticket médio ${eur(o.t/o.v.size)}</small></div><div class="v">${eur(o.t)} <span class="mut">›</span></div></button>`).join("") : '<div class="empty">Sem compras neste mês.</div>';
-  const cmp = comparar(allSai.filter(r => r.categoria === "Supermercado"));
+  const cmp = comparar(T.filter(r => r.categoria === "Supermercado"));
   $("cmp").innerHTML = cmp.length ? cmp.slice(0,8).map(c => `<div class="row"><div>${esc(c.nome)}<small>${c.ls.map(([n,x]) => esc(n) + " " + eur(x.p)).join(", ")} (por ${esc(c.un)})</small></div><div class="v good">−${Math.round(c.dif*100)}%<small>${esc(c.ls[0][0])}</small></div></div>`).join("") : '<div class="empty">Precisas de talões de pelo menos duas lojas com os mesmos produtos.</div>';
   const top = ordena(por(det,"item")).slice(0,8);
   $("top").innerHTML = top.length ? top.map(([n,v]) => `<div class="row"><div>${esc(n)}</div><div class="v">${eur(v)} <span class="mut">${pct(v,dtt)}%</span></div></div>`).join("") : '<div class="empty">Sem dados.</div>';
