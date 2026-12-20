@@ -1096,7 +1096,7 @@ function compras(sai,allSai){
 }
 
 /* ---------- sugestões de orçamento ---------- */
-const SEM_ORC = ["Renda","Educação","Impostos","Despesas profissionais","Casa","Viagens","Natal","Saúde"];
+const SEM_ORC = ["Outros","Renda","Educação","Impostos","Despesas profissionais","Casa","Viagens","Natal","Saúde"];
 let sugOrc = [];
 function sugerirOrc(all,orcMap){
   const ag = hoje().slice(0,7), ms = [1,2,3].map(i => shift(ag,-i)), sai = all.filter(r => isSaida(r) && ms.includes(r.data.slice(0,7)));
