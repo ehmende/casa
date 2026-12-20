@@ -258,6 +258,8 @@ section:not([hidden]){animation:fi .22s ease-out}
     <div class="panel" id="top"></div>
     <h2>Mais caros ao quilo</h2>
     <div class="panel" id="kg"></div>
+    <h2>Preços ao longo do tempo</h2>
+    <div class="panel" id="evol"></div>
     <h2>Talões lidos</h2>
     <div class="panel" id="tlist"></div>
     </div>
@@ -370,6 +372,7 @@ section:not([hidden]){animation:fi .22s ease-out}
   <button class="dit" data-go="cartao" id="goCartao"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Cartão refeição<small>Gastos do Cover Flex</small></span></button>
   <button class="dit" data-go="salario" id="goSalario"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/></svg><span>Salário<small>Ordenados e reembolso de IRS</small></span></button>
   <button class="dit" data-go="resumo"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Gastos<small>Resumo, compras, metas e movimentos</small></span></button>
+  <button class="dit" id="atual"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/></svg><span>Atualizar dados<small id="atualQ">Puxar o que há de novo</small></span></button>
   <div class="sp"></div>
   <button class="dit" id="sair"><svg viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/></svg><span>Sair da app</span></button>
 </aside>
@@ -588,6 +591,15 @@ function comparar(l){
     const ls = Object.entries(o.lojas).sort((a,b) => a[1].p - b[1].p);
     return {...o, ls, dif:(ls[ls.length-1][1].p - ls[0][1].p) / ls[ls.length-1][1].p};
   }).sort((a,b) => b.dif - a.dif);
+}
+function evolucao(l){
+  const g = {};
+  l.filter(r => r.preco_unitario && r.item && r.unidade).forEach(r => {
+    const k = norm(r.item) + "|" + r.unidade, o = g[k] || (g[k] = {nome:r.item, un:r.unidade, pts:{}});
+    o.pts[r.data] = Number(r.preco_unitario);
+  });
+  return Object.values(g).map(o => { const d = Object.keys(o.pts).sort(); return {...o, d, a:o.pts[d[0]], b:o.pts[d[d.length-1]]}; })
+    .filter(o => o.d.length > 1 && o.a > 0).map(o => ({...o, v:(o.b-o.a)/o.a})).filter(o => Math.abs(o.v) >= .02).sort((x,y) => Math.abs(y.v) - Math.abs(x.v));
 }
 function recorrentes(base){
   const g = {};
@@ -1115,6 +1127,8 @@ function compras(sai,allSai){
   det.filter(r => r.unidade === "kg" && r.preco_unitario).forEach(r => { kg[r.item] = Number(r.preco_unitario); });
   const ke = Object.entries(kg).sort((a,b) => b[1]-a[1]).slice(0,6);
   $("kg").innerHTML = ke.length ? ke.map(([n,p]) => `<div class="row"><div>${esc(n)}</div><div class="v">${eur(p)}/kg</div></div>`).join("") : '<div class="empty">Sem artigos vendidos ao peso.</div>';
+  const ev = evolucao(T);
+  $("evol").innerHTML = ev.length ? ev.slice(0,8).map(o => `<div class="row"><div>${esc(o.nome)}<small>${eur(o.a)} em ${o.d[0].slice(8)}/${o.d[0].slice(5,7)} → ${eur(o.b)} em ${o.d[o.d.length-1].slice(8)}/${o.d[o.d.length-1].slice(5,7)} (por ${esc(o.un)})</small></div><div class="v ${o.v > 0 ? "bad" : "good"}">${o.v > 0 ? "+" : "−"}${Math.round(Math.abs(o.v)*100)}%</div></div>`).join("") : '<div class="empty">Quando o mesmo produto aparecer em dois talões de dias diferentes, vês aqui se o preço subiu ou desceu.</div>';
   const gr = {}; T.forEach(r => { const k = (r.loja||"") + "|" + r.data, g = gr[k] || (gr[k] = {loja:r.loja||"Sem loja", data:r.data, t:0, n:0, ids:[]}); g.t += num(r); g.n++; g.ids.push(r.id); });
   talG = Object.values(gr).sort((a,b) => b.data.localeCompare(a.data));
   $("tlist").innerHTML = talG.map((g,i) => `<button class="row tap" data-tal="${i}" style="width:100%;text-align:left"><div>${esc(g.loja)}<small>${g.data.slice(8)}/${g.data.slice(5,7)}/${g.data.slice(0,4)} · ${g.n} artigos</small></div><div class="v">${eur(g.t)}</div></button>`).join("");
@@ -1595,6 +1609,11 @@ $("scrim").onclick = () => drawer(false);
 addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
 $("swl").onclick = e => { const b = e.target.closest("[data-sp]"); if (!b) return; space = b.dataset.sp; store.set("casa.conta", space); drawer(false); busca = ""; $("busca").value = ""; if (SEC.includes(tab)) setTab("resumo"); else { render(); scrollTo(0,0); } };
 $("drawer").addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (!g) return; drawer(false); setTab(g.dataset.go === "resumo" && !SEC.includes(tab) ? tab : g.dataset.go); });
+let ultimaCarga = Date.now();
+const _carregar0 = carregar;
+carregar = async function(){ const r = await _carregar0(); ultimaCarga = Date.now(); return r; };
+$("atual").onclick = async () => { $("atualQ").textContent = "A atualizar…"; await carregar(); $("atualQ").textContent = "Atualizado agora"; setTimeout(() => { $("atualQ").textContent = "Puxar o que há de novo"; }, 2500); };
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && user && loaded && Date.now() - ultimaCarga > 45000) carregar(); });
 $("sair").onclick = () => { drawer(false); sb.auth.signOut(); };
 
 $("add").onclick = async () => {
