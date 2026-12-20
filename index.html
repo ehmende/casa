@@ -242,6 +242,7 @@ section:not([hidden]){animation:fi .22s ease-out}
   <section id="t-metas" hidden>
     <h2>Orçamentos do mês <button id="novoOrc">Definir</button></h2>
     <div class="panel" id="orcs"></div>
+    <div id="sugOrc"></div>
     <h2>Objetivos <button id="novoObj">Novo</button></h2>
     <div id="objs"></div>
   </section>
@@ -1066,11 +1067,31 @@ function compras(sai,allSai){
   const ke = Object.entries(kg).sort((a,b) => b[1]-a[1]).slice(0,6);
   $("kg").innerHTML = ke.length ? ke.map(([n,p]) => `<div class="row"><div>${esc(n)}</div><div class="v">${eur(p)}/kg</div></div>`).join("") : '<div class="empty">Sem artigos vendidos ao peso.</div>';
 }
+
+/* ---------- sugestões de orçamento ---------- */
+const SEM_ORC = ["Renda","Educação","Impostos","Despesas profissionais","Casa","Viagens","Natal","Saúde"];
+let sugOrc = [];
+function sugerirOrc(all,orcMap){
+  const ag = hoje().slice(0,7), ms = [1,2,3].map(i => shift(ag,-i)), sai = all.filter(r => isSaida(r) && ms.includes(r.data.slice(0,7)));
+  const ativos_ = ms.filter(m => sai.some(r => r.data.slice(0,7) === m)).length;
+  if (ativos_ < 2){ $("sugOrc").innerHTML = ""; sugOrc = []; return; }
+  const c = por(sai,"categoria"); sugOrc = Object.entries(c).filter(([k,v]) => !orcMap[k] && !SEM_ORC.includes(k) && !neutro({categoria:k}) && v/ativos_ >= 15).map(([k,v]) => [k, Math.ceil(v/ativos_*1.05/10)*10]).sort((a,b) => b[1]-a[1]).slice(0,6);
+  $("sugOrc").innerHTML = sugOrc.length ? `<h2>Sugestões de orçamento <button id="sugTodas">Aplicar todas</button></h2><div class="panel">${sugOrc.map(([k,v]) => `<div class="row"><div class="bl">${ico(k)}<span>${esc(k)}<small>média dos últimos ${ativos_} meses, com 5% de folga</small></span></div><div class="v">${eur(v)}<br><button class="lnk" data-sug="${esc(k)}" style="padding:0">Aplicar</button></div></div>`).join("")}</div>` : "";
+}
+$("sugOrc").onclick = async e => {
+  const b = e.target.closest("[data-sug],#sugTodas"); if (!b) return;
+  const l = b.id === "sugTodas" ? sugOrc : sugOrc.filter(x => x[0] === b.dataset.sug); if (!l.length) return;
+  b.disabled = true;
+  const {error} = await sb.from("orcamentos").insert(l.map(([k,v]) => ({valor:v, conta:space, categoria:k})));
+  if (error){ alert("Não foi possível guardar: " + error.message); b.disabled = false; return; }
+  await carregar();
+};
 function metas(sai,all,orcMap){
+  sugerirOrc(all,orcMap);
   const spent = por(sai,"categoria"), es = Object.entries(orcMap).sort((a,b) => (spent[b[0]]||0)/b[1] - (spent[a[0]]||0)/a[1]);
   $("orcs").innerHTML = es.length ? es.map(([c,l]) => {
     const s = spent[c] || 0, over = s > l, near = !over && s/l >= .8;
-    return `<button class="tap" data-orc="${esc(c)}" style="display:block;margin-bottom:14px"><div class="brl"><span>${esc(c)}</span><span><b>${eur(s)}</b> <span class="mut">de ${eur(l)}</span></span></div><div class="trk"><div class="fill${over ? " over" : ""}" style="width:${Math.min(100,s/l*100)}%"></div></div><div class="sub2">${over ? `<span class="bad">▲ acima em ${eur(s-l)}</span>` : near ? `perto do limite, restam ${eur(l-s)}` : `restam ${eur(l-s)}`}</div></button>`;
+    return `<button class="tap" data-orc="${esc(c)}" style="display:block;margin-bottom:14px"><div class="brl"><span class="bl">${ico(c)}${esc(c)}</span><span><b>${eur(s)}</b> <span class="mut">de ${eur(l)}</span></span></div><div class="trk"><div class="fill${over ? " over" : ""}" style="width:${Math.min(100,s/l*100)}%"></div></div><div class="sub2">${over ? `<span class="bad">▲ acima em ${eur(s-l)}</span>` : near ? `perto do limite, restam ${eur(l-s)}` : `restam ${eur(l-s)}`}</div></button>`;
   }).join("") : '<div class="empty">Define um limite mensal por categoria e eu aviso quando estiveres a passar.</div>';
   const sm = saldoMedio(all), hoje_ = hoje();
   const lista = objs.filter(o => o.conta === space);
