@@ -27,6 +27,8 @@ h2 button{font-size:14px;font-weight:600;color:var(--btn);border:0;background:no
 .head{position:sticky;top:0;background:var(--bg);padding:8px 0 8px;z-index:5}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .chip{display:flex;align-items:center;gap:10px;border:0;background:none;padding:4px 8px 4px 0;font-size:21px;font-weight:700;letter-spacing:-.4px}
+.fl{text-decoration:none;white-space:nowrap;border:0;background:none;color:var(--btn);font-size:14px;padding:7px 2px;text-align:left}.fl.x{color:var(--mut)}
+.fr{display:flex;gap:14px;align-items:center;flex-wrap:nowrap;padding-left:2px}#fotoBtns{margin:-2px 0 4px}
 .av{width:34px;height:34px;border-radius:50%;background:var(--sx);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;letter-spacing:0;flex:none}
 html[data-space=pessoal] .av{background:var(--btn)}
 .chev{font-size:13px;color:var(--mut);font-weight:400}
@@ -284,6 +286,7 @@ svg text{fill:var(--mut);font-size:9px}
   <div class="me"><span class="av" id="drAv">P</span><div><b id="drNome">Guilherme</b><small id="swu"></small></div></div>
   <h4>Contas</h4>
   <div id="swl"></div>
+  <div id="fotoBtns"></div><div class="sub2 bad" id="fotoErr"></div><input type="file" id="fotoIn" accept="image/*" hidden>
   <h4>Secções</h4>
   <button class="dit" data-go="ativos" id="goAtivos"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Ativos e investimentos<small>Ações, ETFs e dinheiro com juros</small></span></button>
   <button class="dit" data-go="cartao" id="goCartao"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Cartão refeição<small>Gastos do Cover Flex</small></span></button>
@@ -439,6 +442,7 @@ const NEUTRO = "Empréstimo devolvido", CONTRIB = "Contribuição", APOIO = "Apo
 const CATS_S = ["Supermercado","Restaurantes e takeaway","Casa","Contas fixas","Transportes","Saúde","Ginásio","Cuidado pessoal","Roupa","Renda","Viagens","Natal","Lazer","Prozis","Tabaco","Transferências MB Way","Futebol","Traquinices",NEUTRO,"Outros"];
 const CATS_E = ["Salário","Transferência recebida","Reembolso",APOIO,DEVREN,CONTRIB,SUBS,NEUTRO,"Outras entradas"];
 
+let perfis = {};
 let rows = [], talRows = [], orcs = [], objs = [], ativos = [], hist = [], tals = [], thumbs = {}, lastQuote = 0, quoting = false, lastSnap = "", user = null, loaded = false, channel = null, pend = null;
 let space = store.get("casa.conta") === "pessoal" ? "pessoal" : "conjunta";
 let lojaSel = null, catSel = null, catPer = "mes", catLoja = null, prevTab = "resumo", rendaLiq = false;
@@ -462,14 +466,16 @@ function ecra(session){
   } else if (channel){ sb.removeChannel(channel); channel = null; rows = []; talRows = []; orcs = []; objs = []; ativos = []; hist = []; tals = []; loaded = false; }
 }
 async function carregar(){
-  const [d,o,g,at,hi,tp] = await Promise.all([
+  const [d,o,g,at,hi,tp,av] = await Promise.all([
     sb.from("despesas").select("*").order("data",{ascending:false}).order("criado_em",{ascending:false}).limit(3000),
     sb.from("orcamentos").select("*"),
     sb.from("objetivos").select("*").order("data_alvo"),
     sb.from("ativos").select("*").order("criado_em"),
     sb.from("patrimonio_hist").select("data,valor").order("data").limit(800),
-    sb.from("taloes_pendentes").select("*").eq("estado","pendente").order("criado_em")
+    sb.from("taloes_pendentes").select("*").eq("estado","pendente").order("criado_em"),
+    sb.from("avatares").select("chave,imagem")
   ]);
+  perfis = {}; ((av && av.data) || []).forEach(x => { if (x.chave === "conjunta") perfis.conjunta = x.imagem; else if (user && x.chave === user.id) perfis.pessoal = x.imagem; });
   if (d.error){ $("aerr").textContent = "Não foi possível carregar: " + d.error.message; return; }
   const tudo = d.data || []; rows = tudo.filter(r => r.origem !== "talao"); talRows = tudo.filter(r => r.origem === "talao"); orcs = o.data || []; objs = g.data || []; ativos = at.data || []; hist = hi.data || []; tals = tp.data || []; loaded = true; render(); cotar(false);
 }
@@ -591,7 +597,7 @@ function render(){
   document.documentElement.dataset.space = noAt || ct || sa ? "pessoal" : space;
   $("chipNome").textContent = noAt ? "Ativos" : ct ? "Cartão refeição" : sa ? "Salário" : tab === "cat" ? (catSel || lojaSel) : space === "conjunta" ? "Conta conjunta" : "Conta pessoal";
   $("chipSub").textContent = noAt || ct || sa ? "Só tu vês" : tab === "cat" ? (space === "conjunta" ? "Conta conjunta" : "Conta pessoal") : space === "conjunta" ? "Partilhada com a Margarida" : "Só tu vês";
-  $("chipAv").textContent = noAt || ct || sa || space !== "conjunta" ? ini : "C";
+  { const kA = noAt || ct || sa || space !== "conjunta" ? "pessoal" : "conjunta"; setAv($("chipAv"), kA, kA === "pessoal" ? ini : "C"); }
   $("mesRow").hidden = noAt || sa || tab === "cat" || (tab === "resumo" && per !== "mes"); $("fab").hidden = noAt || ct || sa;
   $("mesNome").textContent = mesCurto(ym);
   const agora = hoje().slice(0,7), isNow = ym === agora;
@@ -623,6 +629,11 @@ function resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap){
   const spent = por(sai,"categoria"); Object.keys(orcMap).forEach(c => { if (!(c in spent)) spent[c] = 0; });
   $("cats").innerHTML = barras(ordena(spent), tot, orcMap, true) || '<div class="empty">Sem despesas neste mês.</div>';
 }
+function setAv(el, k, letra){
+  if (perfis[k]){ el.textContent = ""; el.style.backgroundImage = `url(${perfis[k]})`; el.style.backgroundSize = "cover"; el.style.backgroundPosition = "center"; }
+  else { el.textContent = letra; el.style.backgroundImage = ""; }
+}
+const avSpan = (k,letra) => perfis[k] ? `<span class="av" style="background-image:url(${perfis[k]});background-size:cover;background-position:center"></span>` : `<span class="av" style="background:${k === "conjunta" ? "var(--s1)" : "#b4540f"}">${esc(letra)}</span>`;
 const PAL = ["#e8590c","#1b64be","#2b9348","#7048e8","#0c8599","#d6336c"], PCIN = "#9aa0a6";
 const kfmt = v => v >= 1000 ? (v/1000).toFixed(1).replace(".",",") + "k" : String(Math.round(v));
 function faixa(){ const ag = hoje().slice(0,7); return per === "3m" ? [shift(ag,-2), ag] : per === "ano" ? [shift(ag,-11), ag] : per === "mes" ? [ym, ym] : ["0000-00", "9999-99"]; }
@@ -1165,8 +1176,9 @@ function drawer(on){
   const d = $("drawer");
   if (on){
     const ini = user && user.email ? user.email[0].toUpperCase() : "P";
-    $("drAv").textContent = ini; $("drNome").textContent = "Olá!";
-    $("swl").innerHTML = [["conjunta","C","Conta conjunta","Partilhada com a Margarida"],["pessoal",ini,"Conta pessoal","Só tu vês"]].map(([k,i,n,t]) => { const ac = !SEC.includes(tab) && space === k; return `<button class="acc ${ac ? "on" : ""}" data-sp="${k}"><span class="av" style="background:${k === "conjunta" ? "var(--s1)" : "#b4540f"}">${esc(i)}</span><span>${n}<small>${t}</small></span>${ac ? '<span class="ck">✓</span>' : ""}</button>`; }).join("");
+    setAv($("drAv"), "pessoal", ini); $("drNome").textContent = "Olá!";
+    $("swl").innerHTML = [["conjunta","C","Conta conjunta","Partilhada com a Margarida"],["pessoal",ini,"Conta pessoal","Só tu vês"]].map(([k,i,n,t]) => { const ac = !SEC.includes(tab) && space === k; return `<button class="acc ${ac ? "on" : ""}" data-sp="${k}">${avSpan(k,i)}<span>${n}<small>${t}</small></span>${ac ? '<span class="ck">✓</span>' : ""}</button>`; }).join("");
+    $("fotoBtns").innerHTML = ["pessoal","conjunta"].map(k => `<div class="fr"><button class="fl" data-foto="${k}">📷 ${perfis[k] ? "Mudar" : "Pôr"} foto ${k === "pessoal" ? "pessoal" : "conjunta"}</button>${perfis[k] ? `<button class="fl x" data-fotodel="${k}">Remover</button>` : ""}</div>`).join("");
     $("swu").textContent = user ? user.email : "";
     $("goAtivos").classList.toggle("on", tab === "ativos"); $("goCartao").classList.toggle("on", tab === "cartao"); $("goSalario").classList.toggle("on", tab === "salario");
     document.querySelector('[data-go="resumo"]').classList.toggle("on", !SEC.includes(tab));
@@ -1174,6 +1186,27 @@ function drawer(on){
   d.classList.toggle("on", on); $("scrim").classList.toggle("on", on); d.setAttribute("aria-hidden", on ? "false" : "true");
   if (on) setTimeout(() => d.querySelector("button").focus(), 50);
 }
+let fotoK = null;
+function reduzFoto(f){
+  return new Promise((ok,ko) => {
+    const img = new Image(), u = URL.createObjectURL(f);
+    img.onload = () => { const L = 256, c = document.createElement("canvas"); c.width = c.height = L; const m = Math.min(img.width,img.height), sx = (img.width-m)/2, sy = (img.height-m)/2;
+      c.getContext("2d").drawImage(img, sx, sy, m, m, 0, 0, L, L); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", .85)); };
+    img.onerror = () => { URL.revokeObjectURL(u); ko(new Error("Não consegui ler a imagem.")); };
+    img.src = u;
+  });
+}
+$("fotoBtns").onclick = async e => {
+  const d = e.target.closest("[data-fotodel]");
+  if (d){ const k = d.dataset.fotodel; $("fotoErr").textContent = ""; const {error} = await sb.from("avatares").delete().eq("chave", k === "conjunta" ? "conjunta" : user.id); if (error){ $("fotoErr").textContent = "Não foi possível remover: " + error.message; return; } delete perfis[k]; render(); drawer(true); return; }
+  const b = e.target.closest("[data-foto]"); if (!b) return; fotoK = b.dataset.foto; $("fotoIn").value = ""; $("fotoIn").click();
+};
+$("fotoIn").onchange = async () => {
+  const f = $("fotoIn").files[0]; if (!f || !fotoK) return; $("fotoErr").textContent = "";
+  try { const url = await reduzFoto(f); const {error} = await sb.from("avatares").upsert({chave: fotoK === "conjunta" ? "conjunta" : user.id, imagem:url, atualizado:new Date().toISOString()}); if (error) throw error; perfis[fotoK] = url; }
+  catch(err){ $("fotoErr").textContent = "Não foi possível guardar a foto: " + (err.message || err); }
+  render(); drawer(true);
+};
 $("chip").onclick = $("avb").onclick = () => drawer(true);
 $("scrim").onclick = () => drawer(false);
 addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
