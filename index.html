@@ -113,7 +113,8 @@ details.sec>.ab{padding:0 16px 14px;border-top:1px solid var(--gr)}
 .wk span{width:100%;border-radius:4px 4px 0 0;background:var(--sx)}
 .wk em{font-style:normal;font-size:11px;color:var(--mut);margin-top:5px}
 .wk div.top em{color:var(--tx);font-weight:700}
-.mm{position:relative}.mm .avg{position:absolute;left:0;right:0;border-top:1.5px dashed var(--mut);opacity:.55;pointer-events:none}
+.mm{position:relative}.sdc{background:var(--sf);border:1px solid var(--ring);border-radius:14px;padding:16px;margin-top:14px;box-shadow:0 1px 2px rgba(16,24,40,.05)}.sdc .t{font-size:13px;color:var(--mut)}.sdc .n{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:2px 0}.sdc .d{font-size:13px;color:var(--mut)}.sdc svg{display:block;width:100%;height:auto;margin-top:10px}
+.mm .avg{position:absolute;left:0;right:0;border-top:1.5px dashed var(--mut);opacity:.55;pointer-events:none}
 details.todas{margin-top:10px;border-top:1px solid var(--gr);padding-top:10px}
 details.todas summary{font-size:14px;color:var(--mut);cursor:pointer;padding:4px 0}
 .seg{display:flex;background:var(--gr);border-radius:10px;padding:3px;margin-bottom:12px}
@@ -230,6 +231,7 @@ section:not([hidden]){animation:fi .22s ease-out}
       <div class="delta" id="delta"></div>
       <div class="stats" id="stats" hidden></div>
     </div>
+    <div id="saldoCard"></div>
     <h2>Mês a mês</h2>
     <div class="panel"><div id="mm"></div><div class="sub2" id="mmNota" style="margin-top:10px"></div></div>
     <h2>Para onde vai o dinheiro</h2>
@@ -540,7 +542,7 @@ const CATS_S = ["Supermercado","Restaurantes e takeaway","Casa","Contas fixas","
 const CATS_E = ["Salário","Honorários","Transferência recebida","Reembolso",APOIO,DEVREN,CONTRIB,SUBS,NEUTRO,"Outras entradas"];
 
 let perfis = {};
-let rows = [], talRows = [], orcs = [], objs = [], ativos = [], hist = [], tals = [], thumbs = {}, lastQuote = 0, quoting = false, lastSnap = "", user = null, loaded = false, channel = null, pend = null;
+let saldos = [], rows = [], talRows = [], orcs = [], objs = [], ativos = [], hist = [], tals = [], thumbs = {}, lastQuote = 0, quoting = false, lastSnap = "", user = null, loaded = false, channel = null, pend = null;
 let space = store.get("casa.conta") === "pessoal" ? "pessoal" : "conjunta";
 let lojaSel = null, catSel = null, catPer = "mes", catLoja = null, prevTab = "resumo", rendaLiq = false;
 let per = ["tudo","ano","3m","mes"].includes(store.get("casa.per")) ? store.get("casa.per") : "tudo";
@@ -563,18 +565,19 @@ function ecra(session){
   } else if (channel){ sb.removeChannel(channel); channel = null; rows = []; talRows = []; orcs = []; objs = []; ativos = []; hist = []; tals = []; loaded = false; }
 }
 async function carregar(){
-  const [d,o,g,at,hi,tp,av] = await Promise.all([
+  const [d,o,g,at,hi,tp,av,sl] = await Promise.all([
     sb.from("despesas").select("*").order("data",{ascending:false}).order("criado_em",{ascending:false}).limit(3000),
     sb.from("orcamentos").select("*"),
     sb.from("objetivos").select("*").order("data_alvo"),
     sb.from("ativos").select("*").order("criado_em"),
     sb.from("patrimonio_hist").select("data,valor").order("data").limit(800),
     sb.from("taloes_pendentes").select("*").eq("estado","pendente").order("criado_em"),
-    sb.from("avatares").select("chave,imagem")
+    sb.from("avatares").select("chave,imagem"),
+    sb.from("saldos").select("*").order("data")
   ]);
   perfis = {}; ((av && av.data) || []).forEach(x => { if (x.chave === "conjunta") perfis.conjunta = x.imagem; else if (user && x.chave === user.id) perfis.pessoal = x.imagem; });
   if (d.error){ $("aerr").textContent = "Não foi possível carregar: " + d.error.message; return; }
-  const tudo = d.data || []; rows = tudo.filter(r => r.origem !== "talao"); talRows = tudo.filter(r => r.origem === "talao"); orcs = o.data || []; objs = g.data || []; ativos = at.data || []; hist = hi.data || []; tals = tp.data || []; loaded = true; render(); cotar(false);
+  const tudo = d.data || []; rows = tudo.filter(r => r.origem !== "talao"); talRows = tudo.filter(r => r.origem === "talao"); orcs = o.data || []; objs = g.data || []; ativos = at.data || []; hist = hi.data || []; tals = tp.data || []; saldos = (sl && sl.data) || []; loaded = true; render(); cotar(false);
 }
 function preencheCats(sel,list,cur){ sel.innerHTML = list.map(c => `<option${c === cur ? " selected" : ""}>${esc(c)}</option>`).join(""); }
 
@@ -740,6 +743,16 @@ function mesAtual(all){
   return h + "</div>";
 }
 const secc = (t,sub,corpo,aberto) => `<details class="sec"${aberto ? " open" : ""}><summary><span><b>${t}</b><small>${sub}</small></span></summary><div class="ab">${corpo}</div></details>`;
+function saldoCard(){
+  const el = $("saldoCard"); if (!el) return;
+  const l = saldos.filter(x => x.conta === space && (space === "conjunta" || x.dono === (user && user.id))).sort((a,b) => a.data.localeCompare(b.data));
+  if (tab !== "resumo" || !l.length){ el.innerHTML = ""; return; }
+  const u = l[l.length-1], pr = l.length > 1 ? l[l.length-2] : null, v = l.map(x => Number(x.saldo)), mx = Math.max(...v), mn = Math.min(...v, 0), W = 300, H = 56, rg = (mx-mn) || 1;
+  const pts = v.map((y,i) => [l.length > 1 ? 6 + i/(l.length-1)*(W-12) : W/2, H-4-(y-mn)/rg*(H-10)]);
+  const dt = x => x.slice(8)+"/"+x.slice(5,7)+"/"+x.slice(0,4), dif = pr ? Number(u.saldo)-Number(pr.saldo) : null;
+  const svg = l.length > 1 ? `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="M${pts.map(p => p[0].toFixed(1)+","+p[1].toFixed(1)).join(" L")}" fill="none" stroke="var(--sx)" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1].toFixed(1)}" r="3.5" fill="var(--sx)"/></svg>` : "";
+  el.innerHTML = `<div class="sdc"><div class="t">Saldo da conta</div><div class="n">${eur(u.saldo)}</div><div class="d">no último extrato, a ${dt(u.data)}${dif != null ? ` · <span class="${dif >= 0 ? "good" : "bad"}">${dif >= 0 ? "▲ +" : "▼ −"}${eur(Math.abs(dif))}</span> face ao extrato anterior` : ""}</div>${svg}</div>`;
+}
 function extraResumo(all){
   const [a,z] = faixa(), rs = all.filter(r => { const m = r.data.slice(0,7); return m >= a && m <= z; });
   const sai = rs.filter(isSaida), ent = rs.filter(r => !isSaida(r));
@@ -894,7 +907,7 @@ function render(){
   const prev = allSai.filter(r => r.data.startsWith(shift(ym,-1)));
   const prevCmp = isNow ? prev.filter(r => Number(r.data.slice(8)) <= dn) : prev;
   const orcMap = {}; if (!semMetas()) orcs.filter(o => o.conta === space).forEach(o => orcMap[o.categoria] = Number(o.valor));
-  if (per === "mes") resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap); else resumoP(all); resumoVis(all,orcMap); extraResumo(all); alertas(all,orcMap); relatorio(all,orcMap); casalVista(); compras(sai,allSai); contribBox(raw); metas(sai,all,orcMap); movimentos(raw.filter(r => r.data.startsWith(ym) && r.categoria !== SUBS)); catVista(all,orcMap); cartaoVista(); salarioVista(); ativosVista(); pendentes();
+  if (per === "mes") resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap); else resumoP(all); resumoVis(all,orcMap); extraResumo(all); saldoCard(); alertas(all,orcMap); relatorio(all,orcMap); casalVista(); compras(sai,allSai); contribBox(raw); metas(sai,all,orcMap); movimentos(raw.filter(r => r.data.startsWith(ym) && r.categoria !== SUBS)); catVista(all,orcMap); cartaoVista(); salarioVista(); ativosVista(); pendentes();
 }
 function resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap){
   const tot = soma(sai), tp = soma(prevCmp);
@@ -1611,7 +1624,7 @@ $("scrim").onclick = () => drawer(false);
 addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
 $("swl").onclick = e => { const b = e.target.closest("[data-sp]"); if (!b) return; space = b.dataset.sp; store.set("casa.conta", space); drawer(false); busca = ""; $("busca").value = ""; if (SEC.includes(tab)) setTab("resumo"); else { render(); scrollTo(0,0); } };
 $("drawer").addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (!g) return; drawer(false); setTab(g.dataset.go === "resumo" && !SEC.includes(tab) ? tab : g.dataset.go); });
-const BUILD = "20261221000419";
+const BUILD = "20261221000721";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
