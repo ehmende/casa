@@ -90,7 +90,7 @@ label{font-size:13px;color:var(--mut)}
 .mm .v{font-size:10px;color:var(--mut);margin-bottom:3px;white-space:nowrap;height:12px}
 .mm .b{width:100%;border-radius:4px 4px 0 0;background:var(--sx);min-height:2px}
 .mm .l{font-size:10px;color:var(--mut);margin-top:5px;height:12px}
-.mm button.dim .b{opacity:.3}.mm button.sel .l{color:var(--tx);font-weight:700}.mm button.sel .v{color:var(--tx);font-weight:600}
+.mm button.now .b{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.55) 0 3px,transparent 3px 6px)}.mm button.dim .b{opacity:.3}.mm button.sel .l{color:var(--tx);font-weight:700}.mm button.sel .v{color:var(--tx);font-weight:600}
 .dn{display:block;margin:2px auto 14px;width:200px;max-width:70%}
 .lg{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:9px 0;text-align:left;border-top:1px solid var(--gr);font-size:15px;color:var(--tx)}
 .lg:first-of-type{border-top:0}
@@ -963,10 +963,10 @@ function resumoVis(all,orcMap){
     const mx = Math.max(...ms.map(m => pm[m]||0), 1);
     $("mm").className = "mm";
     $("mm").innerHTML = ms.map(m => { const v = pm[m]||0, ok = m >= a && m <= z, h = v ? Math.max(3, v/mx*100) : 2;
-      return `<button data-m="${m}" class="${ok ? "" : "dim"}${per === "mes" && m === ym ? " sel" : ""}" aria-label="${esc(mesCurto(m))}: ${eur(v)}"><span class="v">${v ? kfmt(v) : ""}</span><span class="b" style="height:${h}px"></span><span class="l">${esc(mAbrev(m).slice(0,3))}</span></button>`; }).join("");
+      return `<button data-m="${m}" class="${ok ? "" : "dim"}${per === "mes" && m === ym ? " sel" : ""}${m === ag ? " now" : ""}" aria-label="${esc(mesCurto(m))}: ${eur(v)}"><span class="v">${v ? kfmt(v) : ""}</span><span class="b" style="height:${h}px"></span><span class="l">${esc(mAbrev(m).slice(0,3))}</span></button>`; }).join("");
     const comp = ms.filter(m => m < ag && pm[m]), md = comp.length ? comp.reduce((x,m) => x + pm[m], 0)/comp.length : 0;
     if (md){ const hb = Math.max(3, md/mx*100); $("mm").insertAdjacentHTML("beforeend", `<div class="avg" style="bottom:${(17+hb).toFixed(0)}px"></div>`); }
-    $("mmNota").textContent = (md ? `Linha tracejada: média de ${eur(md)} por mês. ` : "") + "Toca num mês para ver só esse mês.";
+    $("mmNota").textContent = (md ? `Linha tracejada: média de ${eur(md)} por mês. ` : "") + "Toca num mês para ver só esse mês." + (ms.includes(ag) && pm[ag] ? " O último está a meio, por isso a barra é mais clara." : "");
   }
   const rs = all.filter(r => { const m = r.data.slice(0,7); return m >= a && m <= z; }).filter(isSaida);
   const sp = por(rs,"categoria"), es = ordena(sp), tot = soma(rs);
