@@ -246,6 +246,7 @@ section:not([hidden]){animation:fi .22s ease-out}
   </section>
 
   <section id="t-compras" hidden>
+    <div id="pendBox"></div>
     <div class="panel" id="cpVazio" hidden style="text-align:center;padding:28px 20px;margin-top:8px"><b style="font-size:17px">Ainda não há talões lidos</b><div class="mut" style="font-size:14px;margin-top:8px">Carrega no + e tira uma foto a um talão do supermercado. Depois diz-me no chat «lê os talões pendentes».<br><br>Quando houver vários, aqui vês em que produtos gastas, onde compensa comprar e os artigos mais caros ao quilo.</div></div>
     <div id="cpTudo">
     <div class="kpis" id="kpis"></div>
@@ -348,7 +349,6 @@ section:not([hidden]){animation:fi .22s ease-out}
   </section>
 
   <section id="t-mov" hidden>
-    <div id="pendBox"></div>
     <div class="chips" id="movF"><button data-f="todos">Todos</button><button data-f="saidas">Saídas</button><button data-f="entradas">Entradas</button><button data-f="neutros">↔ Entre contas</button></div>
     <div class="movres" id="movRes"></div>
     <input class="search" id="busca" type="search" placeholder="Pesquisar loja ou artigo" aria-label="Pesquisar">
@@ -359,7 +359,7 @@ section:not([hidden]){animation:fi .22s ease-out}
 </main>
 
 <button class="fab" id="fab" aria-label="Adicionar">+</button>
-<nav><div id="nav"><button data-t="resumo" class="on" aria-label="Resumo" title="Resumo"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button><button data-t="compras" aria-label="Compras" title="Compras"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.2 11h10.6L20 7H6"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg></button><button data-t="metas" aria-label="Metas" title="Metas"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></button><button data-t="mov" aria-label="Movimentos" title="Movimentos"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button></div></nav>
+<nav><div id="nav"><button data-t="resumo" class="on" aria-label="Resumo" title="Resumo"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button><button data-t="compras" aria-label="Compras" title="Compras"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.2 11h10.6L20 7H6"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg></button><button data-t="metas" aria-label="Metas" title="Metas"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></button></div></nav>
 
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-label="Menu" aria-hidden="true">
@@ -473,12 +473,12 @@ section:not([hidden]){animation:fi .22s ease-out}
 
 <dialog id="tdd">
   <h3>Talão</h3>
-  <div class="sub2" id="tinfo" style="margin:-6px 0 12px"></div>
-  <label for="tdata">Data do talão</label><input id="tdata" type="date">
-  <label for="tloja">Loja</label><input id="tloja">
-  <button class="btn" id="tsave">Guardar alterações</button>
-  <button class="btn dng" id="tdel">Apagar talão</button>
-  <div class="err" id="terr"></div>
+  <div class="sub2" id="tdInfo" style="margin:-6px 0 12px"></div>
+  <label for="tdData">Data do talão</label><input id="tdData" type="date">
+  <label for="tdLoja">Loja</label><input id="tdLoja">
+  <button class="btn" id="tdSave">Guardar alterações</button>
+  <button class="btn dng" id="tdDel">Apagar talão</button>
+  <div class="err" id="tdErr"></div>
   <button class="lnk" data-close style="width:100%">Fechar</button>
 </dialog>
 
@@ -1564,7 +1564,7 @@ $("tsave").onclick = async () => {
       const r = await limite(sb.from("taloes_pendentes").insert({conta:$("tconta").value, caminho, loja:$("tloja").value.trim() || null, total:fs.length === 1 && tt >= 0 ? tt : null}), 30000, "O registo demorou demasiado");
       if (r.error){ try { await sb.storage.from("taloes").remove([caminho]); } catch(_){} throw r.error; }
     }
-    fotos = []; $("tld").close(); setTab("mov"); carregar();
+    fotos = []; $("tld").close(); setTab("compras"); carregar();
   } catch(e){ $("terr").textContent = "Não foi possível enviar: " + (e.message || e); }
   btn.disabled = false; btn.textContent = "Enviar";
 };
@@ -1576,6 +1576,7 @@ function setSent(s){ sent = s; [...$("sentSeg").children].forEach(b => b.classLi
 $("sentSeg").onclick = e => { if (e.target.dataset.s) setSent(e.target.dataset.s); };
 $("fab").onclick = () => { $("addPick").hidden = false; $("addManual").hidden = true; setSent("saida"); $("data").value = hoje().slice(0,7) === ym ? hoje() : ym + "-01"; $("serr").textContent = ""; abre("sheet"); };
 function setTab(t){
+  if (t === "mov") t = "resumo";
   tab = t;
   if (t === "rel" && user){ const ms = rows.filter(r => r.conta === space && (space === "conjunta" || r.dono === user.id) && !neutro(r)).map(r => r.data.slice(0,7)).sort(); if (ms.length && !ms.includes(ym)) ym = ms[ms.length-1]; }
   if (t === "compras"){ const ms = talRows.filter(r => r.conta === "conjunta" && isSaida(r)).map(r => r.data.slice(0,7)).sort(); if (ms.length && !ms.includes(ym)) ym = ms[ms.length-1]; }
@@ -1624,7 +1625,7 @@ $("scrim").onclick = () => drawer(false);
 addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
 $("swl").onclick = e => { const b = e.target.closest("[data-sp]"); if (!b) return; space = b.dataset.sp; store.set("casa.conta", space); drawer(false); busca = ""; $("busca").value = ""; if (SEC.includes(tab)) setTab("resumo"); else { render(); scrollTo(0,0); } };
 $("drawer").addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (!g) return; drawer(false); setTab(g.dataset.go === "resumo" && !SEC.includes(tab) ? tab : g.dataset.go); });
-const BUILD = "20261221000721";
+const BUILD = "20261221001038";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
@@ -1672,19 +1673,19 @@ $("pvo").onclick = async e => {
 $("tlist").onclick = e => {
   const b = e.target.closest("[data-tal]"); if (!b) return;
   const g = talG[Number(b.dataset.tal)]; if (!g) return;
-  talSel = g; $("terr").textContent = ""; $("tdata").value = g.data; $("tloja").value = g.loja === "Sem loja" ? "" : g.loja;
-  $("tinfo").textContent = g.n + " artigos, " + eur(g.t) + ". A data é a que conta para o mês onde o talão aparece."; abre("tdd");
+  talSel = g; $("tdErr").textContent = ""; $("tdData").value = g.data; $("tdLoja").value = g.loja === "Sem loja" ? "" : g.loja;
+  $("tdInfo").textContent = g.n + " artigos, " + eur(g.t) + ". A data é a que conta para o mês onde o talão aparece."; abre("tdd");
 };
-$("tsave").onclick = async () => {
-  if (!talSel || !$("tdata").value){ $("terr").textContent = "Indica a data."; return; }
-  const {error} = await sb.from("despesas").update({data:$("tdata").value, loja:$("tloja").value.trim() || null}).in("id", talSel.ids).eq("origem","talao");
-  if (error){ $("terr").textContent = "Não foi possível guardar: " + error.message; return; }
-  ym = $("tdata").value.slice(0,7); $("tdd").close(); carregar();
+$("tdSave").onclick = async () => {
+  if (!talSel || !$("tdData").value){ $("tdErr").textContent = "Indica a data."; return; }
+  const {error} = await sb.from("despesas").update({data:$("tdData").value, loja:$("tdLoja").value.trim() || null}).in("id", talSel.ids).eq("origem","talao");
+  if (error){ $("tdErr").textContent = "Não foi possível guardar: " + error.message; return; }
+  ym = $("tdData").value.slice(0,7); $("tdd").close(); carregar();
 };
-$("tdel").onclick = async () => {
+$("tdDel").onclick = async () => {
   if (!talSel || !confirm("Apagar este talão (" + talSel.n + " artigos)?")) return;
   const {error} = await sb.from("despesas").delete().in("id", talSel.ids).eq("origem","talao");
-  if (error){ $("terr").textContent = "Não foi possível apagar: " + error.message; return; }
+  if (error){ $("tdErr").textContent = "Não foi possível apagar: " + error.message; return; }
   $("tdd").close(); carregar();
 };
 function abreEdicao(id){
