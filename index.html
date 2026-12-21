@@ -1611,11 +1611,25 @@ $("scrim").onclick = () => drawer(false);
 addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
 $("swl").onclick = e => { const b = e.target.closest("[data-sp]"); if (!b) return; space = b.dataset.sp; store.set("casa.conta", space); drawer(false); busca = ""; $("busca").value = ""; if (SEC.includes(tab)) setTab("resumo"); else { render(); scrollTo(0,0); } };
 $("drawer").addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (!g) return; drawer(false); setTab(g.dataset.go === "resumo" && !SEC.includes(tab) ? tab : g.dataset.go); });
+const BUILD = "20261221000419";
+async function versaoNova(){
+  if (BUILD === "__BUILD__" || $("novaVer")) return;
+  try {
+    const t = await (await fetch(location.pathname + "?v=" + Date.now(), {cache:"no-store"})).text(), m = t.match(/const BUILD = "([^"]+)"/);
+    if (m && m[1] !== BUILD && m[1] !== "__BUILD__"){
+      const b = document.createElement("button"); b.id = "novaVer"; b.textContent = "Há uma versão nova. Toca para atualizar";
+      b.style.cssText = "position:fixed;left:12px;right:12px;bottom:76px;z-index:99;background:#1f2937;color:#fff;border:0;border-radius:12px;padding:13px 14px;font:600 14px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.25)";
+      b.onclick = async () => { try { await fetch(location.pathname, {cache:"reload"}); } catch(e){} location.reload(); };
+      document.body.appendChild(b);
+    }
+  } catch(e){}
+}
+setTimeout(versaoNova, 2500);
 let ultimaCarga = Date.now();
 const _carregar0 = carregar;
 carregar = async function(){ const r = await _carregar0(); ultimaCarga = Date.now(); return r; };
 $("atual").onclick = async () => { $("atualQ").textContent = "A atualizar…"; await carregar(); $("atualQ").textContent = "Atualizado agora"; setTimeout(() => { $("atualQ").textContent = "Puxar o que há de novo"; }, 2500); };
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && user && loaded && Date.now() - ultimaCarga > 45000) carregar(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible"){ versaoNova(); if (user && loaded && Date.now() - ultimaCarga > 45000) carregar(); } });
 $("sair").onclick = () => { drawer(false); sb.auth.signOut(); };
 
 $("add").onclick = async () => {
