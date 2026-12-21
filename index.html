@@ -518,7 +518,7 @@ const sb = supabase.createClient("https://ehdeegnryolkfzpqymdh.supabase.co","sb_
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,"0");
 const SEC = ["ativos","cartao","salario","casal"];
-const eur = n => Number(n).toLocaleString("pt-PT",{style:"currency",currency:"EUR"});
+const eur = n => Number(n).toLocaleString("pt-PT",{style:"currency",currency:"EUR",useGrouping:"always"});
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num = r => Number(r.valor);
 const soma = l => l.reduce((a,r) => a + num(r), 0);
@@ -844,7 +844,7 @@ $("alertas").onclick = e => { const b = e.target.closest("[data-ac]"); if (b) ab
 function relatorio(all,orcMap){
   if (tab !== "rel") return;
   const m = ym, pm = shift(m,-1), cur = all.filter(r => r.data.startsWith(m)), ant = all.filter(r => r.data.startsWith(pm));
-  const sai = cur.filter(isSaida), ent = cur.filter(r => !isSaida(r)), S = soma(sai), E = soma(ent), SA = soma(ant.filter(isSaida));
+  const sai = cur.filter(isSaida), ent = cur.filter(r => !isSaida(r)), S = soma(sai), E = soma(ent) + (space === "conjunta" ? soma(rows.filter(r => r.conta === "conjunta" && r.categoria === CONTRIB && !isSaida(r) && r.data.slice(0,7) === ym)) : 0), SA = soma(ant.filter(isSaida));
   if (!cur.length){ $("relBox").innerHTML = '<div class="empty">Sem movimentos neste mês.</div>'; return; }
   const cat = ordena(por(sai,"categoria")), top = cat.slice(0,5), cp = por(ant.filter(isSaida),"categoria");
   const lj = {}; sai.forEach(r => { if (r.loja) lj[r.loja] = (lj[r.loja]||0) + num(r); });
@@ -903,7 +903,7 @@ function resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap){
   else if (!sai.length) $("delta").innerHTML = '<span class="mut">Ainda sem despesas neste mês.</span>';
   else if (!prevCmp.length) $("delta").innerHTML = '<span class="mut">gastos do mês, sem dados do mês anterior para comparar</span>';
   else { const x = tot - tp; $("delta").innerHTML = `<span class="${x > 0 ? "bad" : "good"}">${x > 0 ? "▲ mais" : "▼ menos"} ${eur(Math.abs(x))}</span> <span class="mut">${isNow ? "do que no mesmo período do mês passado" : "do que no mês anterior"}</span>`; }
-  const e = soma(ent), ctr = ctrPessoal(ym,ym), saldo = e - tot - ctr;
+  const e = soma(ent) + ctrIn(ym,ym), ctr = ctrPessoal(ym,ym), saldo = e - tot - ctr;
   $("stats").hidden = !ent.length;
   $("stats").innerHTML = ent.length ? `<div><b>${eur(e)}</b><span>entrou</span></div><div><b>${eur(tot)}</b><span>saiu</span></div><div><b class="${saldo >= 0 ? "good" : "bad"}">${saldo >= 0 ? "+" : "−"}${eur(Math.abs(saldo))}</b><span>${ctr ? "saldo depois da casa" : "saldo do mês"}</span></div>` : "";
   const ins = insights(sai,prevCmp,allSai,isNow,orcMap).slice(0,8), gl = {bad:"▲",good:"▼"};
@@ -921,11 +921,12 @@ function setAv(el, k, letra){
 const avSpan = (k,letra) => perfis[k] ? `<span class="av" style="background-image:url(${perfis[k]});background-size:cover;background-position:center"></span>` : `<span class="av" style="background:${k === "conjunta" ? "var(--s1)" : "#b4540f"}">${esc(letra)}</span>`;
 const PAL = ["#e8590c","#1b64be","#2b9348","#7048e8","#0c8599","#d6336c"], PCIN = "#9aa0a6";
 const kfmt = v => v >= 1000 ? (v/1000).toFixed(1).replace(".",",") + "k" : String(Math.round(v));
+function ctrIn(a,z){ return space === "conjunta" ? soma(rows.filter(r => r.conta === "conjunta" && r.categoria === CONTRIB && !isSaida(r) && r.data.slice(0,7) >= a && r.data.slice(0,7) <= z)) : 0; }
 function ctrPessoal(a,z){ return space === "pessoal" ? soma(rows.filter(r => r.conta === "pessoal" && r.categoria === CONTRIB && isSaida(r) && r.data.slice(0,7) >= a && r.data.slice(0,7) <= z)) : 0; }
 function faixa(){ const ag = hoje().slice(0,7); return per === "3m" ? [shift(ag,-2), ag] : per === "ano" ? [shift(ag,-11), ag] : per === "mes" ? [ym, ym] : ["0000-00", "9999-99"]; }
 function resumoP(all){
   const [a,z] = faixa(), ag = hoje().slice(0,7), rs = all.filter(r => { const m = r.data.slice(0,7); return m >= a && m <= z; });
-  const sai = rs.filter(isSaida), ent = rs.filter(r => !isSaida(r)), tot = soma(sai), e = soma(ent), ctr = ctrPessoal(a,z), saldo = e - tot - ctr;
+  const sai = rs.filter(isSaida), ent = rs.filter(r => !isSaida(r)), tot = soma(sai), e = soma(ent) + ctrIn(a,z), ctr = ctrPessoal(a,z), saldo = e - tot - ctr;
   const ms = [...new Set(rs.map(r => r.data.slice(0,7)))].sort(), pm = {}; sai.forEach(r => { const m = r.data.slice(0,7); pm[m] = (pm[m]||0) + num(r); });
   const comp = ms.filter(m => m < ag && pm[m]), base = comp.length ? comp : ms;
   const media = base.length ? base.reduce((x,m) => x + (pm[m]||0), 0) / base.length : 0;
