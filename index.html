@@ -369,11 +369,6 @@ section:not([hidden]){animation:fi .22s ease-out}
   <section id="t-datas" hidden>
     <div class="lih" style="margin-top:6px"><b>Datas importantes</b><button id="cbD">+ Nova</button></div><div id="cDat"></div>
   </section>
-  <section id="t-ideias" hidden>
-    <div class="lih" style="margin-top:6px"><b>Ideias a dois</b></div>
-    <form id="cIdF" class="liadd" autocomplete="off"><input id="cIdIn" placeholder="Um sítio, filme, restaurante…" maxlength="100"><button type="submit" aria-label="Adicionar">+</button></form>
-    <div id="cIde"></div>
-  </section>
 
   <section id="t-lista" hidden>
     <form id="liForm" class="liadd" autocomplete="off"><input id="liIn" placeholder="Adicionar à lista (ex.: leite, pão)" enterkeyhint="done" maxlength="80"><button type="submit" aria-label="Adicionar">+</button></form>
@@ -401,6 +396,7 @@ section:not([hidden]){animation:fi .22s ease-out}
   <div id="swl"></div>
   <div id="fotoBtns"></div><div class="sub2 bad" id="fotoErr"></div><input type="file" id="fotoIn" accept="image/*" hidden>
   <button class="dit" id="atual"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/></svg><span>Atualizar dados<small id="atualQ">Puxar o que há de novo</small></span></button>
+  <button class="dit" id="notBtn"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações<small id="notQ">Avisos neste telemóvel</small></span></button>
   <div class="sp"></div>
   <button class="dit" id="sair"><svg viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/></svg><span>Sair da app</span></button>
 </aside>
@@ -465,6 +461,19 @@ section:not([hidden]){animation:fi .22s ease-out}
   <input type="file" id="fGal" accept="image/*" multiple hidden>
 </dialog>
 
+<dialog id="ntd">
+  <h3>Notificações</h3>
+  <div class="sub2" id="ntInfo" style="margin:-6px 0 12px"></div>
+  <button class="btn" id="ntOn">Ativar neste telemóvel</button>
+  <div id="ntOpc" hidden>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0"><input type="checkbox" id="npC" style="width:22px;height:22px;flex:none"><span><b>Está nas compras</b><br><small>Quando o outro risca o primeiro item da lista, recebes um aviso.</small></span></label>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0"><input type="checkbox" id="npR" style="width:22px;height:22px;flex:none"><span><b>Resumo das 8h30</b><br><small>Tarefas de hoje e atrasadas e datas dos próximos 3 dias. Só se houver algo.</small></span></label>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0"><input type="checkbox" id="npO" style="width:22px;height:22px;flex:none"><span><b>Orçamentos da conta conjunta</b><br><small>Aviso aos 80 % e aos 100 % de uma categoria.</small></span></label>
+    <button class="btn" id="ntTeste" style="background:var(--bg);color:inherit">Enviar teste</button>
+  </div>
+  <div class="err" id="ntErr"></div>
+  <button class="lnk" data-close style="width:100%">Fechar</button>
+</dialog>
 <dialog id="tld">
   <h3>Enviar talão</h3>
   <div class="sub2" id="tinfo" style="margin:-6px 0 12px"></div>
@@ -557,11 +566,11 @@ window.addEventListener("error", function(e){ try{ var d=document.getElementById
 const sb = supabase.createClient("https://ehdeegnryolkfzpqymdh.supabase.co","sb_publishable_eQo1sn3lg9666qEmTQ41Ag_QQhmi_9x");
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,"0");
-const DIN = ["resumo","compras","metas","casal","rel","salario","cartao","ativos"], CAS = ["hoje","lista","tarefas","datas","ideias"];
-const SEC = ["ativos","cartao","salario","casal","hoje","lista","tarefas","datas","ideias"];
+const DIN = ["resumo","compras","metas","casal","rel","salario","cartao","ativos"], CAS = ["hoje","lista","tarefas","datas"];
+const SEC = ["ativos","cartao","salario","casal","hoje","lista","tarefas","datas"];
 const areaOf = t => CAS.includes(t) ? "cas" : "din";
 let subUlt = {din:"resumo", cas:"hoje"};
-const NOME_SEC = {resumo:"Resumo", compras:"Compras", metas:"Metas", casal:"Casal", rel:"Relatório", salario:"Salário", cartao:"Cartão refeição", ativos:"Ativos", hoje:"Hoje", lista:"Lista", tarefas:"Tarefas", datas:"Datas", ideias:"Ideias"};
+const NOME_SEC = {resumo:"Resumo", compras:"Compras", metas:"Metas", casal:"Casal", rel:"Relatório", salario:"Salário", cartao:"Cartão refeição", ativos:"Ativos", hoje:"Hoje", lista:"Lista", tarefas:"Tarefas", datas:"Datas"};
 const eur = n => Number(n).toLocaleString("pt-PT",{style:"currency",currency:"EUR",useGrouping:"always"});
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num = r => Number(r.valor);
@@ -938,7 +947,7 @@ function render(){
   $("chipSub").textContent = noAt || ct || sa ? "Só tu vês" : ca ? "Conta conjunta, partilhada com a Margarida" : tab === "cat" ? (space === "conjunta" ? "Conta conjunta" : "Conta pessoal") : space === "conjunta" ? "Partilhada com a Margarida" : "Só tu vês";
   { const kA = ca ? "conjunta" : noAt || ct || sa || space !== "conjunta" ? "pessoal" : "conjunta"; setAv($("chipAv"), kA, kA === "pessoal" ? ini : "C"); }
   $("mesRow").hidden = noAt || sa || ca || tab === "cat" || (tab === "resumo" && per !== "mes"); $("fab").hidden = noAt || ct || sa || ca;
-  if (CAS.includes(tab)){ $("chipNome").textContent = {hoje:"Casa", lista:"Lista de compras", tarefas:"Tarefas da casa", datas:"Datas importantes", ideias:"Ideias a dois"}[tab]; $("chipSub").textContent = "Partilhada com a Margarida"; setAv($("chipAv"), "conjunta", "C"); document.documentElement.dataset.space = "conjunta"; $("mesRow").hidden = true; $("fab").hidden = true; }
+  if (CAS.includes(tab)){ $("chipNome").textContent = {hoje:"Casa", lista:"Lista de compras", tarefas:"Tarefas da casa", datas:"Datas importantes"}[tab]; $("chipSub").textContent = "Partilhada com a Margarida"; setAv($("chipAv"), "conjunta", "C"); document.documentElement.dataset.space = "conjunta"; $("mesRow").hidden = true; $("fab").hidden = true; }
   areaChips();
   $("mesNome").textContent = mesCurto(ym);
   const agora = hoje().slice(0,7), isNow = ym === agora;
@@ -1661,6 +1670,7 @@ async function liToggle(id){
   x.feito = !x.feito; listaVista(); liBusy++;
   const r = await sb.from("lista_compras").update({feito:x.feito, feito_em:x.feito ? new Date().toISOString() : null}).eq("id", id); liBusy--;
   if (r.error) alert("Não consegui atualizar: " + r.error.message);
+  else if (x.feito && typeof avisaCompras === "function") avisaCompras();
   carregarLista();
 }
 $("liForm").onsubmit = e => { e.preventDefault(); const v = $("liIn").value; $("liIn").value = ""; v.split(",").forEach(t => liAdd(t)); };
@@ -1707,24 +1717,21 @@ function hojeVista(){
   if (tab !== "hoje") return;
   const pend = lista.filter(x => !x.feito), T = casaIt.filter(x => x.tipo === "tarefa" && !x.feito && x.data).sort((a,b) => a.data.localeCompare(b.data)), atr = T.filter(x => diasAte(x.data) < 0).length, hj = T.filter(x => diasAte(x.data) === 0).length;
   const D = casaIt.filter(x => x.tipo === "data").map(x => ({x, o:proxOc(x)})).filter(y => y.o && diasAte(y.o) >= 0).map(y => ({...y, n:diasAte(y.o)})).sort((a,b) => a.n - b.n).slice(0,3);
-  const I = casaIt.filter(x => x.tipo === "ideia" && !x.feito).length;
   const card = (go, tit, res, det) => `<button class="hcard" data-goto="${go}"><b>${tit}</b><span class="hres">${res}</span>${det ? `<small>${det}</small>` : ""}</button>`;
   $("hojeV").innerHTML =
     card("lista", "Lista de compras", pend.length ? pend.length + (pend.length === 1 ? " por comprar" : " por comprar") : "Vazia", pend.slice(0,4).map(x => esc(x.texto)).join(", ") + (pend.length > 4 ? "…" : "")) +
     card("tarefas", "Tarefas da casa", atr ? `<span class="bad">${atr} ${atr === 1 ? "atrasada" : "atrasadas"}</span>${hj ? " · " + hj + " hoje" : ""}` : hj ? hj + " para hoje" : T.length ? "Tudo em dia" : "Sem tarefas", T.filter(x => diasAte(x.data) <= 1).slice(0,3).map(x => esc(x.titulo)).join(", ")) +
-    card("datas", "Datas importantes", D.length ? esc(D[0].x.titulo) + " · " + quando(D[0].n, true).toLowerCase() : "Sem datas", D.slice(1).map(y => esc(y.x.titulo) + " (" + quando(y.n, true).toLowerCase() + ")").join(" · ")) +
-    card("ideias", "Ideias a dois", I ? I + " por fazer" : "Sem ideias", "");
+    card("datas", "Datas importantes", D.length ? esc(D[0].x.titulo) + " · " + quando(D[0].n, true).toLowerCase() : "Sem datas", D.slice(1).map(y => esc(y.x.titulo) + " (" + quando(y.n, true).toLowerCase() + ")").join(" · "));
 }
 function casaVista(){
   if (tab === "hoje") hojeVista();
   if (!CAS.includes(tab)) return;
-  const T = casaIt.filter(x => x.tipo === "tarefa"), D = casaIt.filter(x => x.tipo === "data"), I = casaIt.filter(x => x.tipo === "ideia");
+  const T = casaIt.filter(x => x.tipo === "tarefa"), D = casaIt.filter(x => x.tipo === "data");
   const ck = (id, on) => `<button class="ckb" data-cdone="${id}" aria-label="${on ? "Desfazer" : "Feito"}"><span class="ck"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>`;
   const ab = T.filter(x => !x.feito).sort((a,b) => (a.data || "9").localeCompare(b.data || "9")), fe = T.filter(x => x.feito).sort((a,b) => (b.feito_em || "").localeCompare(a.feito_em || "")).slice(0,4);
   $("cTar").innerHTML = (ab.length || fe.length) ? `<div class="lil">${ab.map(x => { const n = x.data ? diasAte(x.data) : 99; return `<div class="lit">${ck(x.id,false)}<span class="tx" data-cedit="${x.id}">${esc(x.titulo)}<small>${x.data ? `<span class="${cls(n)}">${quando(n)}</span> · ` : ""}${x.quem}${x.repete !== "nao" ? " · " + REP_T[x.repete].toLowerCase() : ""}${x.repete !== "nao" && x.feito_em ? " · última vez " + fdm(x.feito_em.slice(0,10)) : ""}</small></span></div>`; }).join("")}${fe.map(x => `<div class="lit ok">${ck(x.id,true)}<span class="tx" data-cedit="${x.id}">${esc(x.titulo)}<small>${x.quem} · feita</small></span></div>`).join("")}</div>` : `<div class="panel mut" style="font-size:14px">Sem tarefas. Ex.: "Limpar a casa de banho" todas as semanas, "Mudar lençóis" de 2 em 2 semanas.</div>`;
   const dd = D.map(x => ({x, o:proxOc(x)})).filter(y => y.o).map(y => ({...y, n:diasAte(y.o)})).sort((a,b) => (a.n < 0) - (b.n < 0) || a.n - b.n);
   $("cDat").innerHTML = dd.length ? `<div class="lil">${dd.map(({x,o,n}) => { const an = x.repete === "ano" && /anivers|namoro|casamento|nasc/i.test(x.titulo) ? o.slice(0,4) - x.data.slice(0,4) : 0; return `<div class="lit dt" data-cedit="${x.id}" role="button" tabindex="0"><span class="tx">${esc(x.titulo)}<small>${fdm(o)}/${o.slice(0,4)}${an > 0 ? " · " + an + (an === 1 ? " ano" : " anos") : ""}${x.repete !== "nao" ? " · " + REP_D[x.repete].toLowerCase() : ""}</small></span><span class="dd"><b class="${cls(n)}">${quando(n,true)}</b></span></div>`; }).join("")}</div>` : `<div class="panel mut" style="font-size:14px">Sem datas. Ex.: aniversários, aniversário de namoro, renda, seguros, IRS, inspeção do carro.</div>`;
-  $("cIde").innerHTML = I.length ? `<div class="lil">${I.sort((a,b) => a.feito - b.feito).map(x => `<div class="lit${x.feito ? " ok" : ""}">${ck(x.id, x.feito)}<span class="tx">${esc(x.titulo)}</span><button class="x" data-cdel="${x.id}" aria-label="Apagar">×</button></div>`).join("")}</div>` : "";
 }
 function lembCard(){
   const el = $("lembCard"); if (!el) return;
@@ -1751,10 +1758,8 @@ $("ciSave").onclick = async () => {
   $("cid").close(); carregarCasa();
 };
 $("ciDel").onclick = async () => { if (!ciEd || !confirm("Apagar \"" + ciEd.titulo + "\"?")) return; const r = await sb.from("casa_itens").delete().eq("id", ciEd.id); if (r.error){ $("ciErr").textContent = r.error.message; return; } $("cid").close(); carregarCasa(); };
-$("cIdF").onsubmit = async e => { e.preventDefault(); const v = liNorm($("cIdIn").value); if (!v) return; $("cIdIn").value = ""; const r = await sb.from("casa_itens").insert({tipo:"ideia", titulo:liCap(v)}); if (r.error) alert("Não consegui guardar: " + r.error.message); carregarCasa(); };
 const casaClick = async e => {
   const ed = e.target.closest("[data-cedit]"); if (ed && !e.target.closest("[data-cdone]")){ const it = casaIt.find(x => x.id === Number(ed.dataset.cedit)); if (it) ciAbre(it.tipo, it); return; }
-  const dl = e.target.closest("[data-cdel]"); if (dl){ const id = Number(dl.dataset.cdel); casaIt = casaIt.filter(x => x.id !== id); casaVista(); await sb.from("casa_itens").delete().eq("id", id); carregarCasa(); return; }
   const dn = e.target.closest("[data-cdone]"); if (!dn) return;
   const it = casaIt.find(x => x.id === Number(dn.dataset.cdone)); if (!it) return;
   let v;
@@ -1765,7 +1770,7 @@ const casaClick = async e => {
   const r = await sb.from("casa_itens").update(v).eq("id", it.id); if (r.error) alert("Não consegui atualizar: " + r.error.message);
   carregarCasa();
 };
-["tarefas","datas","ideias"].forEach(k => $("t-" + k).onclick = casaClick);
+["tarefas","datas"].forEach(k => $("t-" + k).onclick = casaClick);
 document.addEventListener("click", e => { if (e.target.closest("[data-go-casa]")) setTab("hoje"); const g = e.target.closest("[data-goto]"); if (g) setTab(g.dataset.goto); });
 
 function setTab(t){
@@ -1775,7 +1780,7 @@ function setTab(t){
   if (t === "compras"){ const ms = talRows.filter(r => r.conta === "conjunta" && isSaida(r)).map(r => r.data.slice(0,7)).sort(); if (ms.length && !ms.includes(ym)) ym = ms[ms.length-1]; }
   subUlt[areaOf(t)] = t === "cat" ? "resumo" : t;
   [...$("nav").children].forEach(b => b.classList.toggle("on", areaOf(b.dataset.t) === areaOf(t)));
-  ["resumo","compras","lista","hoje","tarefas","datas","ideias","metas","mov","ativos","cartao","salario","casal","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
+  ["resumo","compras","lista","hoje","tarefas","datas","metas","mov","ativos","cartao","salario","casal","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
   ecraLigado(t === "lista"); if (t === "lista") carregarLista(); if (CAS.includes(t)){ carregarCasa(); if (t === "hoje") carregarLista(); }
   render(); scrollTo(0,0);
 }
@@ -1818,7 +1823,41 @@ $("scrim").onclick = () => drawer(false);
 addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
 $("swl").onclick = e => { const b = e.target.closest("[data-sp]"); if (!b) return; space = b.dataset.sp; store.set("casa.conta", space); drawer(false); busca = ""; $("busca").value = ""; if (SEC.includes(tab)) setTab("resumo"); else { render(); scrollTo(0,0); } };
 $("drawer").addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (!g) return; drawer(false); setTab(g.dataset.go === "resumo" && !SEC.includes(tab) ? tab : g.dataset.go); });
-const BUILD = "20261222160021";
+
+/* ===== Notificações ===== */
+const VAPID_PUB = "BFPwHsWqQgWUGaUwvsxuD1dmu98MNuSgLNUpiR3NA07WYSpdkgfgC2MKcnIWkGgrxUGWDIGI2VQOi-uQGmXtlok";
+const b64u = b => { const p = "=".repeat((4 - b.length % 4) % 4), r = atob((b + p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+const pushOk = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+let swReg = null;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => { swReg = r; }).catch(() => {});
+function irPara(h){ h = (h || "").replace("#",""); if (["lista","hoje","metas","tarefas","datas","resumo"].includes(h)) setTab(h); }
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.ir !== undefined) irPara(e.data.ir); });
+addEventListener("load", () => setTimeout(() => { if (location.hash && user) irPara(location.hash); }, 1500));
+async function ntEstado(){
+  if (!pushOk){ $("ntInfo").textContent = "Este navegador não suporta notificações. No Android, abre a app instalada a partir do ecrã principal."; $("ntOn").hidden = true; $("ntOpc").hidden = true; return; }
+  const reg = swReg || await navigator.serviceWorker.ready.catch(() => null); const sub = reg ? await reg.pushManager.getSubscription() : null;
+  const ligado = !!sub && Notification.permission === "granted";
+  $("ntOn").hidden = ligado; $("ntOpc").hidden = !ligado;
+  $("ntInfo").textContent = Notification.permission === "denied" ? "As notificações estão bloqueadas nas definições do Android para esta app." : ligado ? "Ativas neste telemóvel." : "Ainda não estão ativas neste telemóvel.";
+  $("notQ").textContent = ligado ? "Ativas" : "Avisos neste telemóvel";
+  if (ligado){ const {data} = await sb.from("notif_prefs").select("*").eq("user_id", user.id).maybeSingle(); $("npC").checked = data ? data.compras : true; $("npR").checked = data ? data.resumo : true; $("npO").checked = data ? data.orcamento : true; }
+}
+$("notBtn").onclick = () => { drawer(false); $("ntErr").textContent = ""; abre("ntd"); ntEstado(); };
+$("ntOn").onclick = async () => {
+  $("ntErr").textContent = "";
+  try {
+    const perm = await Notification.requestPermission(); if (perm !== "granted"){ $("ntErr").textContent = "Sem permissão não consigo avisar. Podes permitir nas definições do Android."; ntEstado(); return; }
+    const reg = swReg || await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(VAPID_PUB)});
+    const j = sub.toJSON(), r = await sb.from("push_subs").upsert({user_id:user.id, endpoint:j.endpoint, p256dh:j.keys.p256dh, auth:j.keys.auth}, {onConflict:"endpoint"});
+    if (r.error) throw r.error; ntEstado();
+  } catch(e){ $("ntErr").textContent = "Não consegui ativar: " + (e.message || e); }
+};
+async function ntGuarda(){ const r = await sb.from("notif_prefs").upsert({user_id:user.id, compras:$("npC").checked, resumo:$("npR").checked, orcamento:$("npO").checked}, {onConflict:"user_id"}); if (r.error) $("ntErr").textContent = "Não consegui guardar: " + r.error.message; }
+["npC","npR","npO"].forEach(i => $(i).onchange = ntGuarda);
+$("ntTeste").onclick = async () => { $("ntErr").textContent = "A enviar…"; const {data,error} = await sb.functions.invoke("notificar", {body:{tipo:"teste"}}); $("ntErr").textContent = error ? "Falhou: " + error.message : (data && data.ok ? "Enviado. Deve aparecer já." : "Nenhum telemóvel recebeu. Tenta desativar e ativar de novo."); };
+function avisaCompras(){ try { sb.functions.invoke("notificar", {body:{tipo:"compras"}}); } catch(e){} }
+const BUILD = "20261222161651";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
