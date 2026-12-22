@@ -319,10 +319,11 @@ section:not([hidden]){animation:fi .22s ease-out}
 
   <section id="t-contas" hidden>
     <div class="seg" id="ctSeg"></div>
+    <div class="seg" id="ctPer"></div>
     <div class="panel"><div class="mut" id="ctSub" style="font-size:13px"></div><div class="hero" id="ctHero"></div><div class="delta" id="ctDelta"></div><div class="stats" id="ctStats"></div></div>
     <h2>O que os números dizem</h2>
     <div class="panel ins" id="ctIns"></div>
-    <h2>Por mês (últimos 12)</h2>
+    <h2 id="ctChartH">Por mês</h2>
     <div class="panel" id="ctChart"></div>
     <h2>Pagamentos</h2>
     <div class="panel" id="ctLista"></div>
@@ -1177,39 +1178,49 @@ const UTIL = [
 ];
 let ctUt = "luz";
 const ctDe = r => { if (r.categoria !== "Contas fixas" || r.origem === "talao" || !isSaida(r)) return null; const n = r.loja || r.item || ""; const u = UTIL.find(u => u.re.test(n)); return u ? u.k : null; };
+let ctPer = "a1";
+const CT_PER = {m1:["Último mês",30], m3:["3 meses",90], a1:["1 ano",365], all:["Sempre",0]};
 function contasVista(){
   if (tab !== "contas" || !user) return;
   const V = rows.filter(r => (r.conta === "conjunta" || r.dono === user.id)), P = {}; UTIL.forEach(u => P[u.k] = []);
   V.forEach(r => { const k = ctDe(r); if (k) P[k].push(r); });
   UTIL.forEach(u => P[u.k].sort((a,b) => b.data.localeCompare(a.data)));
   $("ctSeg").innerHTML = UTIL.map(u => `<button data-ut="${u.k}" class="${u.k === ctUt ? "on" : ""}">${u.curto || u.nome}</button>`).join("");
-  const G = P[ctUt], u = UTIL.find(x => x.k === ctUt), tudo = [].concat(...Object.values(P)).map(r => r.data.slice(0,7)).sort(), fim0 = tudo.length ? tudo[tudo.length-1] : hoje().slice(0,7);
-  const fim = mi(fim0), ini = fim - 11, mes = {};
-  G.forEach(r => { const m = r.data.slice(0,7); mes[m] = (mes[m] || 0) + num(r); });
+  $("ctPer").innerHTML = Object.keys(CT_PER).map(k => `<button data-cper="${k}" class="${k === ctPer ? "on" : ""}">${CT_PER[k][0]}</button>`).join("");
+  const G = P[ctUt], u = UTIL.find(x => x.k === ctUt), hj = hoje();
+  const dAte = d => Math.round((new Date(hj) - new Date(d)) / 864e5), dias = CT_PER[ctPer][1];
   if (!G.length){
     $("ctSub").textContent = u.nome; $("ctHero").textContent = "—"; $("ctDelta").innerHTML = '<span class="mut">Ainda não há pagamentos de ' + u.nome.toLowerCase() + ' nos extratos.</span>'; $("ctStats").hidden = true;
     $("ctIns").innerHTML = '<div class="empty">Quando carregarmos extratos com estes pagamentos, aparecem aqui.</div>'; $("ctChart").innerHTML = '<div class="empty">Sem dados.</div>'; $("ctLista").innerHTML = '<div class="empty">Sem pagamentos.</div>'; return;
   }
-  const GP = G.filter(r => num(r) >= 2), ult = GP[0] || G[0], ant = GP[1], jan12 = G.filter(r => mi(r.data.slice(0,7)) >= ini && mi(r.data.slice(0,7)) <= fim), t12 = soma(jan12), mesesCom = new Set(jan12.map(r => r.data.slice(0,7))).size;
+  const GP = G.filter(r => num(r) >= 2), ult = GP[0] || G[0], ant = GP[1];
+  const W = dias ? G.filter(r => dAte(r.data) <= dias) : G, WP = W.filter(r => num(r) >= 2), tW = soma(W);
+  const primeiro = G[G.length-1].data.slice(0,7), nMes = dias ? Math.max(1, Math.round(dias/30)) : Math.max(1, mi(hj.slice(0,7)) - mi(primeiro) + 1);
   $("ctSub").textContent = `${u.nome} · último pagamento a ${fmtDia(ult.data)} ${ult.data.slice(0,4)}`;
   $("ctHero").textContent = eur(num(ult));
   $("ctDelta").innerHTML = !ant ? '<span class="mut">único pagamento registado</span>' : (() => { const x = num(ult) - num(ant); return Math.abs(x) < 0.005 ? '<span class="mut">igual ao anterior</span>' : `<span class="${x > 0 ? "bad" : "good"}">${x > 0 ? "▲ mais" : "▼ menos"} ${eur(Math.abs(x))}</span> <span class="mut">do que o pagamento anterior (${fmtDia(ant.data)}, ${eur(num(ant))})</span>`; })();
-  const dd = x => Math.round((new Date(ult.data) - new Date(x)) / 864e5), rec = GP.filter(r => dd(r.data) <= 90), pre = GP.filter(r => dd(r.data) > 90 && dd(r.data) <= 180), mp = a => soma(a) / a.length;
   $("ctStats").hidden = false;
-  $("ctStats").innerHTML = `<div><b>${eur(t12)}</b><span>últimos 12 meses</span></div><div><b>${eur(t12/12)}</b><span>média por mês</span></div><div><b>${G.length}</b><span>pagamentos</span></div>`;
+  $("ctStats").innerHTML = `<div><b>${eur(tW)}</b><span>${dias ? "neste período" : "desde sempre"}</span></div><div><b>${eur(tW/nMes)}</b><span>média por mês</span></div><div><b>${W.length}</b><span>${W.length === 1 ? "pagamento" : "pagamentos"}</span></div>`;
   const ins = [];
-  if (G.length > GP.length) ins.push({g:"●", h:`${G.length-GP.length} ${G.length-GP.length === 1 ? "pagamento abaixo de 2 €" : "pagamentos abaixo de 2 €"} ${G.length-GP.length === 1 ? "foi tratado" : "foram tratados"} como acerto`, p:"Não contam para o último valor nem para a comparação, mas ficam na lista e nos totais."});
-  if (rec.length && pre.length){ const a = mp(rec), b = mp(pre), d = (a-b)/b*100; ins.push({tone:Math.abs(d) < 5 ? "" : d > 0 ? "bad" : "good", h: Math.abs(d) < 5 ? `${u.nome} está estável` : `${u.nome} ${d > 0 ? "subiu" : "desceu"} ${Math.round(Math.abs(d))} %`, p:`Cada pagamento dos últimos 3 meses custou em média ${eur(a)}. Nos 3 meses antes, ${eur(b)}.`}); }
-  const ms = Object.entries(mes).filter(([m,v]) => mi(m) >= ini && mi(m) <= fim && v >= 2).sort((a,b) => b[1]-a[1]);
+  if (!W.length) ins.push({g:"!", tone:"bad", h:`Sem pagamentos de ${u.nome.toLowerCase()} neste período`, p:`O último foi a ${fmtDia(ult.data)} ${ult.data.slice(0,4)}. Se mudaram de casa ou de fornecedor, é normal. Se não, falta carregar o extrato mais recente.`});
+  if (G.length > GP.length && W.length > WP.length) ins.push({g:"●", h:`${W.length-WP.length} ${W.length-WP.length === 1 ? "pagamento abaixo de 2 €" : "pagamentos abaixo de 2 €"} ${W.length-WP.length === 1 ? "foi tratado" : "foram tratados"} como acerto`, p:"Não contam para a comparação, mas ficam na lista e nos totais."});
+  if (dias){
+    const ant2 = GP.filter(r => dAte(r.data) > dias && dAte(r.data) <= 2*dias);
+    if (WP.length && ant2.length){ const a = soma(WP)/WP.length, b = soma(ant2)/ant2.length, d = (a-b)/b*100; ins.push({tone:Math.abs(d) < 5 ? "" : d > 0 ? "bad" : "good", h: Math.abs(d) < 5 ? `${u.nome} está estável` : `${u.nome} ${d > 0 ? "subiu" : "desceu"} ${Math.round(Math.abs(d))} %`, p:`Cada pagamento custou em média ${eur(a)} neste período, contra ${eur(b)} no período anterior do mesmo tamanho.`}); }
+    else if (W.length && !ant2.length) ins.push({g:"●", h:"Ainda não há período anterior para comparar", p:"Os extratos carregados não recuam o suficiente."});
+  }
+  const mes = {}; W.forEach(r => { const m = r.data.slice(0,7); mes[m] = (mes[m] || 0) + num(r); });
+  const ms = Object.entries(mes).filter(([,v]) => v >= 2).sort((a,b) => b[1]-a[1]);
   if (ms.length > 2) ins.push({h:`Mês mais caro: ${mesCurto(ms[0][0])} (${eur(ms[0][1])})`, p:`O mais barato foi ${mesCurto(ms[ms.length-1][0])} (${eur(ms[ms.length-1][1])}).`});
-  const atras = (new Date(hoje()) - new Date(ult.data)) / 864e5;
-  if (atras > 50) ins.push({tone:"bad", g:"!", h:`Sem pagamentos de ${u.nome.toLowerCase()} há ${Math.round(atras/30)} meses`, p:`O último foi a ${fmtDia(ult.data)} ${ult.data.slice(0,4)}. Se mudaram de casa ou de fornecedor, é normal. Se não, falta carregar o extrato mais recente.`});
-  const cont = new Set(jan12.map(r => r.conta)); if (cont.size) ins.push({g:"●", h: cont.has("conjunta") && cont.has("pessoal") ? "Pago em contas diferentes" : cont.has("conjunta") ? "Pago pela conta conjunta" : "Pago por uma conta pessoal", p: cont.has("pessoal") ? "Os pagamentos da conta pessoal só aparecem a quem é dono dela." : "Todos os pagamentos vêm da conta conjunta."});
+  if (W.length){ const cont = new Set(W.map(r => r.conta)); ins.push({g:"●", h: cont.has("conjunta") && cont.has("pessoal") ? "Pago em contas diferentes" : cont.has("conjunta") ? "Pago pela conta conjunta" : "Pago por uma conta pessoal", p: cont.has("pessoal") ? "Os pagamentos da conta pessoal só aparecem a quem é dono dela." : "Todos os pagamentos vêm da conta conjunta."}); }
   $("ctIns").innerHTML = ins.map(i => `<div class="in"><span class="g ${i.tone||""}">${i.g||({bad:"!",good:"✓"})[i.tone]||"●"}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`).join("");
-  const it = []; for (let i = ini; i <= fim; i++){ const m = mFrom(i), v = mes[m] || 0; it.push({v, lab:mAbrev(m), tip:`${mesCurto(m)}: ${v ? eur(v) : "sem pagamento"}`}); }
+  const nCh = ctPer === "m1" ? 3 : ctPer === "m3" ? 6 : ctPer === "a1" ? 12 : Math.min(36, Math.max(6, nMes)), fim = mi(hj.slice(0,7)), all = {}; G.forEach(r => { const m = r.data.slice(0,7); all[m] = (all[m] || 0) + num(r); });
+  const it = []; for (let i = fim - nCh + 1; i <= fim; i++){ const m = mFrom(i), v = all[m] || 0; it.push({v, lab:mAbrev(m), tip:`${mesCurto(m)}: ${v ? eur(v) : "sem pagamento"}`}); }
+  $("ctChartH").textContent = `Por mês (últimos ${nCh})`;
   $("ctChart").innerHTML = colSvg(it,null);
-  $("ctLista").innerHTML = G.map(r => `<div class="row"><div>${esc(r.loja || r.item || "")}<small>${fmtDia(r.data)} ${r.data.slice(0,4)} · ${r.conta === "conjunta" ? "conta conjunta" : "conta pessoal"}</small></div><div class="v">${eur(num(r))}</div></div>`).join("");
+  $("ctLista").innerHTML = W.length ? W.map(r => `<div class="row"><div>${esc(r.loja || r.item || "")}<small>${fmtDia(r.data)} ${r.data.slice(0,4)} · ${r.conta === "conjunta" ? "conta conjunta" : "conta pessoal"}</small></div><div class="v">${eur(num(r))}</div></div>`).join("") : '<div class="empty">Sem pagamentos neste período.</div>';
 }
+$("ctPer").onclick = e => { const b = e.target.closest("[data-cper]"); if (!b) return; ctPer = b.dataset.cper; contasVista(); };
 $("ctSeg").onclick = e => { const b = e.target.closest("[data-ut]"); if (!b) return; ctUt = b.dataset.ut; contasVista(); };
 function cartaoVista(){
   if (tab !== "cartao") return;
@@ -1960,7 +1971,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261222163422";
+const BUILD = "20261222164100";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
