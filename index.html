@@ -593,10 +593,11 @@ window.addEventListener("error", function(e){ try{ var d=document.getElementById
 const sb = supabase.createClient("https://ehdeegnryolkfzpqymdh.supabase.co","sb_publishable_eQo1sn3lg9666qEmTQ41Ag_QQhmi_9x");
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,"0");
-const DIN = ["resumo","compras","metas","casal","contas","rel","salario","cartao","ativos"], CAS = ["hoje","lista","tarefas","tratar","datas"];
+const PERS = ["salario","cartao","ativos"], CONJ = ["compras","metas","casal","contas","rel"], CAS = ["hoje","lista","tarefas","tratar","datas"];
 const SEC = ["ativos","cartao","salario","casal","contas","hoje","lista","tarefas","tratar","datas"];
 const areaOf = t => CAS.includes(t) ? "cas" : "din";
 let subUlt = {din:"resumo", cas:"hoje"};
+const dinLista = () => space === "pessoal" ? ["resumo","salario"].concat(user && user.id === "0e37b085-4016-4046-bdc6-e5a56cf832c7" ? ["cartao","ativos"] : []) : ["resumo"].concat(CONJ);
 const NOME_SEC = {resumo:"Resumo", compras:"Compras", metas:"Metas", casal:"Casal", contas:"Contas da casa", rel:"Relatório", salario:"Salário", cartao:"Cartão refeição", ativos:"Ativos", hoje:"Hoje", lista:"Lista", tarefas:"Tarefas", tratar:"Por tratar", datas:"Datas"};
 const eur = n => Number(n).toLocaleString("pt-PT",{style:"currency",currency:"EUR",useGrouping:"always"});
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -1810,7 +1811,7 @@ async function carregarCasa(){
   if (!error){ casaIt = data || []; casaVista(); lembCard(); }
 }
 function areaChips(){
-  const L = CAS.includes(tab) ? CAS : DIN.filter(x => !(x === "metas" && semMetas())), at = tab === "cat" ? "resumo" : tab;
+  const L = CAS.includes(tab) ? CAS : dinLista(), at = tab === "cat" ? "resumo" : tab;
   $("areaChips").innerHTML = L.map(x => `<button data-ch="${x}" class="${x === at ? "on" : ""}">${NOME_SEC[x]}</button>`).join("");
   const on = $("areaChips").querySelector(".on"); if (on && on.scrollIntoView) on.scrollIntoView({inline:"center", block:"nearest"});
 }
@@ -1882,6 +1883,8 @@ document.addEventListener("click", e => { if (e.target.closest("[data-go-casa]")
 
 function setTab(t){
   if (t === "mov") t = "resumo";
+  if (PERS.includes(t) && space !== "pessoal"){ space = "pessoal"; store.set("casa.conta", space); }
+  else if (CONJ.includes(t) && space !== "conjunta"){ space = "conjunta"; store.set("casa.conta", space); }
   tab = t;
   if (t === "rel" && user){ const ms = rows.filter(r => r.conta === space && (space === "conjunta" || r.dono === user.id) && !neutro(r)).map(r => r.data.slice(0,7)).sort(); if (ms.length && !ms.includes(ym)) ym = ms[ms.length-1]; }
   if (t === "compras"){ const ms = talRows.filter(r => r.conta === "conjunta" && isSaida(r)).map(r => r.data.slice(0,7)).sort(); if (ms.length && !ms.includes(ym)) ym = ms[ms.length-1]; }
@@ -1928,7 +1931,7 @@ $("fotoIn").onchange = async () => {
 $("chip").onclick = $("avb").onclick = () => drawer(true);
 $("scrim").onclick = () => drawer(false);
 addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
-$("swl").onclick = e => { const b = e.target.closest("[data-sp]"); if (!b) return; space = b.dataset.sp; store.set("casa.conta", space); drawer(false); busca = ""; $("busca").value = ""; if (SEC.includes(tab)) setTab("resumo"); else { render(); scrollTo(0,0); } };
+$("swl").onclick = e => { const b = e.target.closest("[data-sp]"); if (!b) return; space = b.dataset.sp; store.set("casa.conta", space); drawer(false); busca = ""; $("busca").value = ""; if (SEC.includes(tab) || PERS.includes(tab) || CONJ.includes(tab)) setTab("resumo"); else { render(); scrollTo(0,0); } };
 $("drawer").addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (!g) return; drawer(false); setTab(g.dataset.go === "resumo" && !SEC.includes(tab) ? tab : g.dataset.go); });
 
 /* ===== Notificações ===== */
@@ -1971,7 +1974,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261222164100";
+const BUILD = "20261222164428";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
@@ -2125,7 +2128,7 @@ $("perSeg").onclick = e => { const b = e.target.closest("[data-per]"); if (!b) r
 $("mm").onclick = e => { const b = e.target.closest("[data-m]"); if (!b) return; ym = b.dataset.m; per = "mes"; store.set("casa.per", per); render(); };
 $("prev").onclick = () => { ym = shift(ym,-1); render(); };
 $("next").onclick = () => { if (ym < hoje().slice(0,7)){ ym = shift(ym,1); render(); } };
-$("nav").onclick = e => { const bt = e.target.closest("button"); if (!bt || !bt.dataset.t) return; const ar = areaOf(bt.dataset.t); setTab(areaOf(tab) === ar ? bt.dataset.t : subUlt[ar]); };
+$("nav").onclick = e => { const bt = e.target.closest("button"); if (!bt || !bt.dataset.t) return; const ar = areaOf(bt.dataset.t); setTab(areaOf(tab) === ar ? bt.dataset.t : (ar === "din" && !dinLista().includes(subUlt.din) ? "resumo" : subUlt[ar])); };
 $("areaChips").onclick = e => { const b = e.target.closest("[data-ch]"); if (b) setTab(b.dataset.ch); };
 $("busca").oninput = e => { busca = e.target.value; render(); };
 $("csv").onclick = () => {
