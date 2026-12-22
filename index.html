@@ -595,12 +595,12 @@ window.addEventListener("error", function(e){ try{ var d=document.getElementById
 const sb = supabase.createClient("https://ehdeegnryolkfzpqymdh.supabase.co","sb_publishable_eQo1sn3lg9666qEmTQ41Ag_QQhmi_9x");
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,"0");
-const PERS = ["salario","cartao","ativos"], CONJ = ["compras","metas","casal","contas","rel"], CAS = ["hoje","lista","tarefas","tratar","datas"];
+const PERS = ["salario","cartao","ativos"], CONJ = ["compras","metas","casal","contas"], CAS = ["hoje","lista","tarefas","tratar","datas"];
 const SEC = ["ativos","cartao","salario","casal","contas","hoje","lista","tarefas","tratar","datas"];
 const areaOf = t => CAS.includes(t) ? "cas" : "din";
 let subUlt = {din:"resumo", cas:"hoje"};
 const dinLista = () => space === "pessoal" ? ["resumo","salario"].concat(user && user.id === "0e37b085-4016-4046-bdc6-e5a56cf832c7" ? ["cartao","ativos"] : []) : ["resumo"].concat(CONJ);
-const NOME_SEC = {resumo:"Resumo", compras:"Compras", metas:"Metas", casal:"Casal", contas:"Contas da casa", rel:"Relatório", salario:"Salário", cartao:"Cartão refeição", ativos:"Ativos", hoje:"Hoje", lista:"Lista", tarefas:"Tarefas", tratar:"Por tratar", datas:"Datas"};
+const NOME_SEC = {resumo:"Resumo", compras:"Supermercado", metas:"Metas", casal:"Casal", contas:"Contas da casa", rel:"Relatório", salario:"Salário", cartao:"Cartão refeição", ativos:"Ativos", hoje:"Hoje", lista:"Lista", tarefas:"Tarefas", tratar:"Por tratar", datas:"Datas"};
 const eur = n => Number(n).toLocaleString("pt-PT",{style:"currency",currency:"EUR",useGrouping:"always"});
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num = r => Number(r.valor);
@@ -974,7 +974,7 @@ function render(){
   const ini = user && user.email ? user.email[0].toUpperCase() : "P", noAt = tab === "ativos", ct = tab === "cartao", sa = tab === "salario", ca = tab === "casal", co = tab === "contas";
   document.documentElement.dataset.space = noAt || ct || sa ? "pessoal" : ca || co ? "conjunta" : space;
   $("chipNome").textContent = tab === "rel" ? "Relatório do mês" : noAt ? "Ativos" : ct ? "Cartão refeição" : sa ? "Salário" : ca ? "Casal" : co ? "Contas da casa" : tab === "cat" ? (catSel || lojaSel) : space === "conjunta" ? "Conta conjunta" : "Conta pessoal";
-  $("chipSub").textContent = noAt || ct || sa ? "Só tu vês" : ca ? "Conta conjunta, partilhada com a Margarida" : co ? "Luz, gás, água e internet" : tab === "cat" ? (space === "conjunta" ? "Conta conjunta" : "Conta pessoal") : space === "conjunta" ? "Partilhada com a Margarida" : "Só tu vês";
+  $("chipSub").textContent = noAt || ct || sa ? "Só tu vês" : ca ? "Conta conjunta, partilhada com a Margarida" : co ? "Renda, luz, gás, água e internet" : tab === "cat" ? (space === "conjunta" ? "Conta conjunta" : "Conta pessoal") : space === "conjunta" ? "Partilhada com a Margarida" : "Só tu vês";
   { const kA = ca || co ? "conjunta" : noAt || ct || sa || space !== "conjunta" ? "pessoal" : "conjunta"; setAv($("chipAv"), kA, kA === "pessoal" ? ini : "C"); }
   $("mesRow").hidden = noAt || sa || ca || co || tab === "cat" || (tab === "resumo" && per !== "mes"); $("fab").hidden = noAt || ct || sa || ca || co;
   if (CAS.includes(tab)){ $("chipNome").textContent = {hoje:"Casa", lista:"Lista de compras", tarefas:"Tarefas da casa", datas:"Datas importantes"}[tab]; $("chipSub").textContent = "Partilhada com a Margarida"; setAv($("chipAv"), "conjunta", "C"); document.documentElement.dataset.space = "conjunta"; $("mesRow").hidden = true; $("fab").hidden = true; }
@@ -1177,10 +1177,11 @@ const UTIL = [
   {k:"luz", nome:"Luz", re:/^edp$|edp comercial|iberdrola|endesa|goldenergy|su eletricidade|luzboa/i},
   {k:"gas", nome:"Gás", re:/g[áa]s/i},
   {k:"agua", nome:"Água", re:/[áa]guas|epal|smas|simdouro|\badp\b/i},
+  {k:"renda", nome:"Renda", curto:"Renda", re:/(?!)/},
   {k:"net", nome:"Internet e telemóvel", curto:"Internet", re:/^digi|\bmeo\b|vodafone|nowo|^nos$|nos comunica/i}
 ];
 let ctUt = "luz";
-const ctDe = r => { if (r.categoria !== "Contas fixas" || r.origem === "talao" || !isSaida(r)) return null; const n = r.loja || r.item || ""; const u = UTIL.find(u => u.re.test(n)); return u ? u.k : null; };
+const ctDe = r => { if (r.categoria === "Renda" && isSaida(r) && r.origem !== "talao") return "renda"; if (r.categoria !== "Contas fixas" || r.origem === "talao" || !isSaida(r)) return null; const n = r.loja || r.item || ""; const u = UTIL.find(u => u.re.test(n)); return u ? u.k : null; };
 let ctPer = "a1";
 const CT_PER = {m1:["Último mês",30], m3:["3 meses",90], a1:["1 ano",365], all:["Sempre",0]};
 function contasVista(){
@@ -1201,13 +1202,13 @@ function contasVista(){
   const primeiro = G[G.length-1].data.slice(0,7), nMes = dias ? Math.max(1, Math.round(dias/30)) : Math.max(1, mi(hj.slice(0,7)) - mi(primeiro) + 1);
   $("ctSub").textContent = `${u.nome} · último pagamento a ${fmtDia(ult.data)} ${ult.data.slice(0,4)}`;
   $("ctHero").textContent = eur(num(ult));
-  $("ctDelta").innerHTML = !ant ? '<span class="mut">único pagamento registado</span>' : (() => { const x = num(ult) - num(ant); return Math.abs(x) < 0.005 ? '<span class="mut">igual ao anterior</span>' : `<span class="${x > 0 ? "bad" : "good"}">${x > 0 ? "▲ mais" : "▼ menos"} ${eur(Math.abs(x))}</span> <span class="mut">do que o pagamento anterior (${fmtDia(ant.data)}, ${eur(num(ant))})</span>`; })();
+  $("ctDelta").innerHTML = ctUt === "renda" ? `<span class="mut">${esc(ult.loja || "")}. Há cauções e meses de transição, por isso não comparo com o pagamento anterior.</span>` : !ant ? '<span class="mut">único pagamento registado</span>' : (() => { const x = num(ult) - num(ant); return Math.abs(x) < 0.005 ? '<span class="mut">igual ao anterior</span>' : `<span class="${x > 0 ? "bad" : "good"}">${x > 0 ? "▲ mais" : "▼ menos"} ${eur(Math.abs(x))}</span> <span class="mut">do que o pagamento anterior (${fmtDia(ant.data)}, ${eur(num(ant))})</span>`; })();
   $("ctStats").hidden = false;
   $("ctStats").innerHTML = `<div><b>${eur(tW)}</b><span>${dias ? "neste período" : "desde sempre"}</span></div><div><b>${eur(tW/nMes)}</b><span>média por mês</span></div><div><b>${W.length}</b><span>${W.length === 1 ? "pagamento" : "pagamentos"}</span></div>`;
   const ins = [];
   if (!W.length) ins.push({g:"!", tone:"bad", h:`Sem pagamentos de ${u.nome.toLowerCase()} neste período`, p:`O último foi a ${fmtDia(ult.data)} ${ult.data.slice(0,4)}. Se mudaram de casa ou de fornecedor, é normal. Se não, falta carregar o extrato mais recente.`});
   if (G.length > GP.length && W.length > WP.length) ins.push({g:"●", h:`${W.length-WP.length} ${W.length-WP.length === 1 ? "pagamento abaixo de 2 €" : "pagamentos abaixo de 2 €"} ${W.length-WP.length === 1 ? "foi tratado" : "foram tratados"} como acerto`, p:"Não contam para a comparação, mas ficam na lista e nos totais."});
-  if (dias){
+  if (dias && ctUt !== "renda"){
     const ant2 = GP.filter(r => dAte(r.data) > dias && dAte(r.data) <= 2*dias);
     if (WP.length && ant2.length){ const a = soma(WP)/WP.length, b = soma(ant2)/ant2.length, d = (a-b)/b*100; ins.push({tone:Math.abs(d) < 5 ? "" : d > 0 ? "bad" : "good", h: Math.abs(d) < 5 ? `${u.nome} está estável` : `${u.nome} ${d > 0 ? "subiu" : "desceu"} ${Math.round(Math.abs(d))} %`, p:`Cada pagamento custou em média ${eur(a)} neste período, contra ${eur(b)} no período anterior do mesmo tamanho.`}); }
     else if (W.length && !ant2.length) ins.push({g:"●", h:"Ainda não há período anterior para comparar", p:"Os extratos carregados não recuam o suficiente."});
@@ -1978,7 +1979,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261222164608";
+const BUILD = "20261222164843";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
