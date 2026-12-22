@@ -376,6 +376,11 @@ section:not([hidden]){animation:fi .22s ease-out}
     <div id="liTudo"></div>
   </section>
 
+  <section id="t-tratar" hidden>
+    <form id="ptForm" class="liadd" autocomplete="off"><input id="ptIn" placeholder="Ponto em aberto (ex.: ligar ao senhorio)" enterkeyhint="done" maxlength="120"><button type="submit" aria-label="Adicionar">+</button></form>
+    <div id="ptTudo"></div>
+  </section>
+
   <section id="t-mov" hidden>
     <div class="chips" id="movF"><button data-f="todos">Todos</button><button data-f="saidas">Saídas</button><button data-f="entradas">Entradas</button><button data-f="neutros">↔ Entre contas</button></div>
     <div class="movres" id="movRes"></div>
@@ -566,11 +571,11 @@ window.addEventListener("error", function(e){ try{ var d=document.getElementById
 const sb = supabase.createClient("https://ehdeegnryolkfzpqymdh.supabase.co","sb_publishable_eQo1sn3lg9666qEmTQ41Ag_QQhmi_9x");
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,"0");
-const DIN = ["resumo","compras","metas","casal","rel","salario","cartao","ativos"], CAS = ["hoje","lista","tarefas","datas"];
-const SEC = ["ativos","cartao","salario","casal","hoje","lista","tarefas","datas"];
+const DIN = ["resumo","compras","metas","casal","rel","salario","cartao","ativos"], CAS = ["hoje","lista","tarefas","tratar","datas"];
+const SEC = ["ativos","cartao","salario","casal","hoje","lista","tarefas","tratar","datas"];
 const areaOf = t => CAS.includes(t) ? "cas" : "din";
 let subUlt = {din:"resumo", cas:"hoje"};
-const NOME_SEC = {resumo:"Resumo", compras:"Compras", metas:"Metas", casal:"Casal", rel:"Relatório", salario:"Salário", cartao:"Cartão refeição", ativos:"Ativos", hoje:"Hoje", lista:"Lista", tarefas:"Tarefas", datas:"Datas"};
+const NOME_SEC = {resumo:"Resumo", compras:"Compras", metas:"Metas", casal:"Casal", rel:"Relatório", salario:"Salário", cartao:"Cartão refeição", ativos:"Ativos", hoje:"Hoje", lista:"Lista", tarefas:"Tarefas", tratar:"Por tratar", datas:"Datas"};
 const eur = n => Number(n).toLocaleString("pt-PT",{style:"currency",currency:"EUR",useGrouping:"always"});
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num = r => Number(r.valor);
@@ -1704,6 +1709,28 @@ function proxOc(it){
 const fdm = x => x.slice(8) + "/" + x.slice(5,7);
 function quando(n, dat){ return n < 0 ? (dat ? "Passou há " : "Atrasada há ") + (-n) + (n === -1 ? " dia" : " dias") : n === 0 ? "Hoje" : n === 1 ? "Amanhã" : n <= 60 ? "Em " + n + " dias" : "Em " + Math.round(n/30) + " meses"; }
 const cls = n => n < 0 ? "bad" : n <= 1 ? "warn" : "";
+let ptIt = [], ptBusy = 0;
+async function carregarPT(){
+  if (ptBusy) return;
+  const {data,error} = await sb.from("por_tratar").select("*").order("criado_em", {ascending:false});
+  if (!error && !ptBusy){ ptIt = data || []; ptVista(); if (tab === "hoje") hojeVista(); }
+}
+function ptVista(){
+  if (tab !== "tratar") return;
+  const ab = ptIt.filter(x => !x.feito), fe = ptIt.filter(x => x.feito);
+  const item = x => `<div class="lit${x.feito ? " ok" : ""}" role="button" tabindex="0" data-pt="${x.id}"><span class="ck"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="tx">${esc(x.texto)}<small>${NOMES_U[x.dono] ? NOMES_U[x.dono] + " · " : ""}${x.feito ? "tratado" : "desde " + fdm(x.criado_em.slice(0,10))}</small></span><button class="x" data-ptdel="${x.id}" aria-label="Apagar">×</button></div>`;
+  $("ptTudo").innerHTML = (ptIt.length ? "" : `<div class="panel" style="text-align:center;padding:28px 20px;margin-top:8px"><b style="font-size:17px">Nada por tratar</b><div class="mut" style="font-size:14px;margin-top:6px">Para o que não é compra nem tarefa de rotina e ainda está em aberto. Escreve em cima, e risca quando ficar tratado.</div></div>`)
+    + (ab.length ? `<div class="lih"><b>Em aberto (${ab.length})</b></div><div class="lil">${ab.map(item).join("")}</div>` : (ptIt.length ? `<div class="lih"><b>Tudo tratado ✓</b></div>` : ""))
+    + (fe.length ? `<div class="lih"><b>Tratados (${fe.length})</b><button id="ptLimpa">Apagar tratados</button></div><div class="lil">${fe.map(item).join("")}</div>` : "");
+}
+$("ptForm").onsubmit = async e => { e.preventDefault(); const t = liCap(liNorm($("ptIn").value)); if (!t) return; $("ptIn").value = ""; ptIt.unshift({id:-Date.now(), texto:t, feito:false, dono:user && user.id, criado_em:new Date().toISOString()}); ptVista(); ptBusy++; const r = await sb.from("por_tratar").insert({texto:t}); ptBusy--; if (r.error) alert("Não consegui guardar: " + r.error.message); carregarPT(); };
+$("t-tratar").onclick = async e => {
+  if (e.target.closest("#ptLimpa")){ const ids = ptIt.filter(x => x.feito).map(x => x.id); if (!ids.length || !confirm("Apagar os " + ids.length + " pontos já tratados?")) return; ptIt = ptIt.filter(x => !x.feito); ptVista(); ptBusy++; await sb.from("por_tratar").delete().in("id", ids); ptBusy--; carregarPT(); return; }
+  const d = e.target.closest("[data-ptdel]"); if (d){ const id = Number(d.dataset.ptdel); ptIt = ptIt.filter(x => x.id !== id); ptVista(); ptBusy++; await sb.from("por_tratar").delete().eq("id", id); ptBusy--; carregarPT(); return; }
+  const it = e.target.closest("[data-pt]"); if (!it) return;
+  const x = ptIt.find(y => y.id === Number(it.dataset.pt)); if (!x || x.id < 0) return;
+  x.feito = !x.feito; ptVista(); ptBusy++; await sb.from("por_tratar").update({feito:x.feito, feito_em:x.feito ? new Date().toISOString() : null}).eq("id", x.id); ptBusy--; carregarPT();
+};
 async function carregarCasa(){
   const {data,error} = await sb.from("casa_itens").select("*").order("criado_em", {ascending:false});
   if (!error){ casaIt = data || []; casaVista(); lembCard(); }
@@ -1717,10 +1744,12 @@ function hojeVista(){
   if (tab !== "hoje") return;
   const pend = lista.filter(x => !x.feito), T = casaIt.filter(x => x.tipo === "tarefa" && !x.feito && x.data).sort((a,b) => a.data.localeCompare(b.data)), atr = T.filter(x => diasAte(x.data) < 0).length, hj = T.filter(x => diasAte(x.data) === 0).length;
   const D = casaIt.filter(x => x.tipo === "data").map(x => ({x, o:proxOc(x)})).filter(y => y.o && diasAte(y.o) >= 0).map(y => ({...y, n:diasAte(y.o)})).sort((a,b) => a.n - b.n).slice(0,3);
+  const PT = ptIt.filter(x => !x.feito);
   const card = (go, tit, res, det) => `<button class="hcard" data-goto="${go}"><b>${tit}</b><span class="hres">${res}</span>${det ? `<small>${det}</small>` : ""}</button>`;
   $("hojeV").innerHTML =
     card("lista", "Lista de compras", pend.length ? pend.length + (pend.length === 1 ? " por comprar" : " por comprar") : "Vazia", pend.slice(0,4).map(x => esc(x.texto)).join(", ") + (pend.length > 4 ? "…" : "")) +
     card("tarefas", "Tarefas da casa", atr ? `<span class="bad">${atr} ${atr === 1 ? "atrasada" : "atrasadas"}</span>${hj ? " · " + hj + " hoje" : ""}` : hj ? hj + " para hoje" : T.length ? "Tudo em dia" : "Sem tarefas", T.filter(x => diasAte(x.data) <= 1).slice(0,3).map(x => esc(x.titulo)).join(", ")) +
+    card("tratar", "Por tratar", PT.length ? PT.length + " em aberto" : "Nada em aberto", PT.slice(0,3).map(x => esc(x.texto)).join(", ") + (PT.length > 3 ? "…" : "")) +
     card("datas", "Datas importantes", D.length ? esc(D[0].x.titulo) + " · " + quando(D[0].n, true).toLowerCase() : "Sem datas", D.slice(1).map(y => esc(y.x.titulo) + " (" + quando(y.n, true).toLowerCase() + ")").join(" · "));
 }
 function casaVista(){
@@ -1784,8 +1813,8 @@ function setTab(t){
   if (t === "compras"){ const ms = talRows.filter(r => r.conta === "conjunta" && isSaida(r)).map(r => r.data.slice(0,7)).sort(); if (ms.length && !ms.includes(ym)) ym = ms[ms.length-1]; }
   subUlt[areaOf(t)] = t === "cat" ? "resumo" : t;
   [...$("nav").children].forEach(b => b.classList.toggle("on", areaOf(b.dataset.t) === areaOf(t)));
-  ["resumo","compras","lista","hoje","tarefas","datas","metas","mov","ativos","cartao","salario","casal","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
-  ecraLigado(t === "lista"); if (t === "lista") carregarLista(); if (CAS.includes(t)){ carregarCasa(); if (t === "hoje") carregarLista(); }
+  ["resumo","compras","lista","hoje","tarefas","tratar","datas","metas","mov","ativos","cartao","salario","casal","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
+  ecraLigado(t === "lista"); if (t === "lista") carregarLista(); if (CAS.includes(t)){ carregarCasa(); if (t === "hoje" || t === "tratar") carregarPT(); if (t === "hoje") carregarLista(); }
   render(); scrollTo(0,0);
 }
 function drawer(on){
@@ -1834,7 +1863,7 @@ const b64u = b => { const p = "=".repeat((4 - b.length % 4) % 4), r = atob((b + 
 const pushOk = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 let swReg = null;
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => { swReg = r; }).catch(() => {});
-function irPara(h){ h = (h || "").replace("#",""); if (["lista","hoje","metas","tarefas","datas","resumo"].includes(h)) setTab(h); }
+function irPara(h){ h = (h || "").replace("#",""); if (["lista","hoje","metas","tarefas","tratar","datas","resumo"].includes(h)) setTab(h); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.ir !== undefined) irPara(e.data.ir); });
 addEventListener("load", () => setTimeout(() => { if (location.hash && user) irPara(location.hash); }, 1500));
 async function ntEstado(){
@@ -1861,7 +1890,7 @@ async function ntGuarda(){ const r = await sb.from("notif_prefs").upsert({user_i
 ["npC","npR","npO"].forEach(i => $(i).onchange = ntGuarda);
 $("ntTeste").onclick = async () => { $("ntErr").textContent = "A enviar…"; const {data,error} = await sb.functions.invoke("notificar", {body:{tipo:"teste"}}); $("ntErr").textContent = error ? "Falhou: " + error.message : (data && data.ok ? "Enviado. Deve aparecer já." : "Nenhum telemóvel recebeu. Tenta desativar e ativar de novo."); };
 function avisaCompras(){ try { sb.functions.invoke("notificar", {body:{tipo:"compras"}}); } catch(e){} }
-const BUILD = "20261222161943";
+const BUILD = "20261222162211";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
