@@ -413,6 +413,7 @@ section:not([hidden]){animation:fi .22s ease-out}
   <div id="fotoBtns"></div><div class="sub2 bad" id="fotoErr"></div><input type="file" id="fotoIn" accept="image/*" hidden>
   <button class="dit" id="atual"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/></svg><span>Atualizar dados<small id="atualQ">Puxar o que há de novo</small></span></button>
   <button class="dit" id="notBtn"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notificações<small id="notQ">Avisos neste telemóvel</small></span></button>
+  <button class="dit" id="calBtn"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendário<small>Datas e tarefas no Google Calendar</small></span></button>
   <div class="sp"></div>
   <button class="dit" id="sair"><svg viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/></svg><span>Sair da app</span></button>
 </aside>
@@ -477,6 +478,15 @@ section:not([hidden]){animation:fi .22s ease-out}
   <input type="file" id="fGal" accept="image/*" multiple hidden>
 </dialog>
 
+<dialog id="cald">
+  <h3>Calendário</h3>
+  <div class="sub2" style="margin:-6px 0 12px">As datas importantes e as tarefas aparecem no Google Calendar, ao lado dos vossos eventos. Atualiza sozinho, mas o Google pode demorar até um dia.</div>
+  <input id="calUrl" readonly style="font-size:13px">
+  <button class="btn" id="calCopia" style="margin-top:10px">Copiar ligação</button>
+  <div class="sub2" style="margin-top:12px">No Google Calendar, no computador ou no telemóvel com o site em modo computador: Outros calendários, + , De URL, colar a ligação. A ligação é secreta, não a partilhes com mais ninguém.</div>
+  <div class="err" id="calErr"></div>
+  <button class="lnk" data-close style="width:100%">Fechar</button>
+</dialog>
 <dialog id="ntd">
   <h3>Notificações</h3>
   <div class="sub2" id="ntInfo" style="margin:-6px 0 12px"></div>
@@ -1943,7 +1953,14 @@ async function ntGuarda(){ const r = await sb.from("notif_prefs").upsert({user_i
 ["npC","npR","npO"].forEach(i => $(i).onchange = ntGuarda);
 $("ntTeste").onclick = async () => { $("ntErr").textContent = "A enviar…"; const {data,error} = await sb.functions.invoke("notificar", {body:{tipo:"teste"}}); $("ntErr").textContent = error ? "Falhou: " + error.message : (data && data.ok ? "Enviado. Deve aparecer já." : "Nenhum telemóvel recebeu. Tenta desativar e ativar de novo."); };
 function avisaCompras(){ try { sb.functions.invoke("notificar", {body:{tipo:"compras"}}); } catch(e){} }
-const BUILD = "20261222163031";
+$("calBtn").onclick = async () => {
+  drawer(false); $("calErr").textContent = ""; $("calUrl").value = "A carregar…"; abre("cald");
+  const {data,error} = await sb.from("casa_config").select("v").eq("k","ics_token").maybeSingle();
+  if (error || !data){ $("calUrl").value = ""; $("calErr").textContent = "Não consegui obter a ligação."; return; }
+  $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
+};
+$("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
+const BUILD = "20261222163422";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
