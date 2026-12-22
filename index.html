@@ -1729,9 +1729,9 @@ function casaVista(){
   const T = casaIt.filter(x => x.tipo === "tarefa"), D = casaIt.filter(x => x.tipo === "data");
   const ck = (id, on) => `<button class="ckb" data-cdone="${id}" aria-label="${on ? "Desfazer" : "Feito"}"><span class="ck"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>`;
   const ab = T.filter(x => !x.feito).sort((a,b) => (a.data || "9").localeCompare(b.data || "9")), fe = T.filter(x => x.feito).sort((a,b) => (b.feito_em || "").localeCompare(a.feito_em || "")).slice(0,4);
-  $("cTar").innerHTML = (ab.length || fe.length) ? `<div class="lil">${ab.map(x => { const n = x.data ? diasAte(x.data) : 99; return `<div class="lit">${ck(x.id,false)}<span class="tx" data-cedit="${x.id}">${esc(x.titulo)}<small>${x.data ? `<span class="${cls(n)}">${quando(n)}</span> · ` : ""}${x.quem}${x.repete !== "nao" ? " · " + REP_T[x.repete].toLowerCase() : ""}${x.repete !== "nao" && x.feito_em ? " · última vez " + fdm(x.feito_em.slice(0,10)) : ""}</small></span></div>`; }).join("")}${fe.map(x => `<div class="lit ok">${ck(x.id,true)}<span class="tx" data-cedit="${x.id}">${esc(x.titulo)}<small>${x.quem} · feita</small></span></div>`).join("")}</div>` : `<div class="panel mut" style="font-size:14px">Sem tarefas. Ex.: "Limpar a casa de banho" todas as semanas, "Mudar lençóis" de 2 em 2 semanas.</div>`;
+  $("cTar").innerHTML = (ab.length || fe.length) ? `<div class="lil">${ab.map(x => { const n = x.data ? diasAte(x.data) : 99; return `<div class="lit">${ck(x.id,false)}<span class="tx" data-cedit="${x.id}">${esc(x.titulo)}<small>${x.data ? `<span class="${cls(n)}">${quando(n)}</span> · ` : ""}${x.quem}${x.repete !== "nao" ? " · " + REP_T[x.repete].toLowerCase() : ""}${x.repete !== "nao" && x.feito_em ? " · última vez " + fdm(x.feito_em.slice(0,10)) : ""}</small></span></div>`; }).join("")}${fe.map(x => `<div class="lit ok">${ck(x.id,true)}<span class="tx" data-cedit="${x.id}">${esc(x.titulo)}<small>${x.quem} · feita</small></span></div>`).join("")}</div>` : `<div class="panel mut" style="font-size:14px;margin-bottom:12px">Ainda sem tarefas. Toca numa sugestão ou em "+ Nova". Cada um pode ficar com as suas, e a app avisa às 8h30.</div>` + sugHtml("tarefa", SUG_T);
   const dd = D.map(x => ({x, o:proxOc(x)})).filter(y => y.o).map(y => ({...y, n:diasAte(y.o)})).sort((a,b) => (a.n < 0) - (b.n < 0) || a.n - b.n);
-  $("cDat").innerHTML = dd.length ? `<div class="lil">${dd.map(({x,o,n}) => { const an = x.repete === "ano" && /anivers|namoro|casamento|nasc/i.test(x.titulo) ? o.slice(0,4) - x.data.slice(0,4) : 0; return `<div class="lit dt" data-cedit="${x.id}" role="button" tabindex="0"><span class="tx">${esc(x.titulo)}<small>${fdm(o)}/${o.slice(0,4)}${an > 0 ? " · " + an + (an === 1 ? " ano" : " anos") : ""}${x.repete !== "nao" ? " · " + REP_D[x.repete].toLowerCase() : ""}</small></span><span class="dd"><b class="${cls(n)}">${quando(n,true)}</b></span></div>`; }).join("")}</div>` : `<div class="panel mut" style="font-size:14px">Sem datas. Ex.: aniversários, aniversário de namoro, renda, seguros, IRS, inspeção do carro.</div>`;
+  $("cDat").innerHTML = dd.length ? `<div class="lil">${dd.map(({x,o,n}) => { const an = x.repete === "ano" && /anivers|namoro|casamento|nasc/i.test(x.titulo) ? o.slice(0,4) - x.data.slice(0,4) : 0; return `<div class="lit dt" data-cedit="${x.id}" role="button" tabindex="0"><span class="tx">${esc(x.titulo)}<small>${fdm(o)}/${o.slice(0,4)}${an > 0 ? " · " + an + (an === 1 ? " ano" : " anos") : ""}${x.repete !== "nao" ? " · " + REP_D[x.repete].toLowerCase() : ""}</small></span><span class="dd"><b class="${cls(n)}">${quando(n,true)}</b></span></div>`; }).join("")}</div>` : `<div class="panel mut" style="font-size:14px;margin-bottom:12px">Ainda sem datas. Toca numa sugestão ou em "+ Nova". Aparecem no resumo das 8h30 nos 3 dias antes.</div>` + sugHtml("data", SUG_D);
 }
 function lembCard(){
   const el = $("lembCard"); if (!el) return;
@@ -1740,15 +1740,19 @@ function lembCard(){
   L.sort((a,b) => a.n - b.n);
   el.innerHTML = tab === "resumo" && L.length ? `<button class="lemb" data-go-casa><b>Para não esquecer</b>${L.slice(0,4).map(y => `<div><span>${esc(y.t)}</span><span class="${cls(y.n)}">${quando(y.n, y.k === 1)}</span></div>`).join("")}${L.length > 4 ? `<div><span class="mut">+ ${L.length-4} mais</span></div>` : ""}</button>` : "";
 }
-function ciAbre(tipo, it){
+function ciAbre(tipo, it, pre){
   ciTipo = tipo; ciEd = it || null; $("ciErr").textContent = "";
   const T = tipo === "tarefa", R = T ? REP_T : REP_D;
   $("ciH").textContent = it ? (T ? "Editar tarefa" : "Editar data") : (T ? "Nova tarefa" : "Nova data");
   $("ciRep").innerHTML = Object.keys(R).map(k => `<option value="${k}">${R[k]}</option>`).join("");
   $("ciQuemW").hidden = !T; $("ciDataL").textContent = T ? "Próxima vez" : "Data";
   $("ciTit").value = it ? it.titulo : ""; $("ciQuem").value = it ? it.quem : "Os dois"; $("ciRep").value = it ? it.repete : (T ? "semana" : "ano"); $("ciData").value = it && it.data ? it.data : hoje();
+  if (pre){ $("ciTit").value = pre.t; $("ciRep").value = pre.r; }
   $("ciDel").hidden = !it; abre("cid");
 }
+const SUG_T = [["Limpar a casa de banho","semana"],["Mudar os lençóis","quinz"],["Tirar o lixo","dia"],["Aspirar a casa","semana"]], SUG_D = [["Renda","mes"],["IRS","ano"],["Seguro da casa","ano"],["Inspeção do carro","ano"]];
+const sugHtml = (tipo, L) => `<div class="lih" style="margin-top:0"><b>Sugestões</b></div><div class="lisug">${L.map(([t,r]) => `<button data-csug="${tipo}|${esc(t)}|${r}">+ ${esc(t)}</button>`).join("")}</div>`;
+document.addEventListener("click", e => { const b = e.target.closest("[data-csug]"); if (!b) return; const [tp,t,r] = b.dataset.csug.split("|"); ciAbre(tp, null, {t, r}); });
 $("cbT").onclick = () => ciAbre("tarefa"); $("cbD").onclick = () => ciAbre("data");
 $("ciSave").onclick = async () => {
   const tit = liNorm($("ciTit").value); if (!tit){ $("ciErr").textContent = "Escreve um título."; return; } if (!$("ciData").value){ $("ciErr").textContent = "Escolhe a data."; return; }
@@ -1857,7 +1861,7 @@ async function ntGuarda(){ const r = await sb.from("notif_prefs").upsert({user_i
 ["npC","npR","npO"].forEach(i => $(i).onchange = ntGuarda);
 $("ntTeste").onclick = async () => { $("ntErr").textContent = "A enviar…"; const {data,error} = await sb.functions.invoke("notificar", {body:{tipo:"teste"}}); $("ntErr").textContent = error ? "Falhou: " + error.message : (data && data.ok ? "Enviado. Deve aparecer já." : "Nenhum telemóvel recebeu. Tenta desativar e ativar de novo."); };
 function avisaCompras(){ try { sb.functions.invoke("notificar", {body:{tipo:"compras"}}); } catch(e){} }
-const BUILD = "20261222161651";
+const BUILD = "20261222161943";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
