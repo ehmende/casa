@@ -175,6 +175,15 @@ section:not([hidden]){animation:fi .22s ease-out}
 @keyframes fi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 .day{display:flex;justify-content:space-between;align-items:baseline}
 .day b{font-weight:600;color:var(--tx);font-variant-numeric:tabular-nums}
+.liadd{display:flex;gap:8px;margin:6px 0 12px}.liadd input{flex:1;min-width:0;height:52px;box-sizing:border-box;font-size:16px;padding:0 14px;border:1px solid var(--ring);border-radius:12px;background:var(--sf)}.liadd button{flex:none;width:52px;height:52px;padding:0;border:0;border-radius:12px;background:var(--btn);color:var(--onbtn);font-size:28px;line-height:1}
+.lih{display:flex;justify-content:space-between;align-items:center;margin:16px 2px 8px;font-size:13px;color:var(--mut)}.lih b{font-size:15px;color:inherit;font-weight:700}.lih button{border:0;background:none;color:var(--mut);font-size:13px;text-decoration:underline;padding:4px}
+.lil{background:var(--sf);border:1px solid var(--ring);border-radius:14px;overflow:hidden}
+.lit{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 8px 8px 14px;border:0;border-bottom:1px solid var(--ring);background:none;text-align:left;font-size:17px;color:inherit}.lil .lit:last-child{border-bottom:0}
+.lit .ck{flex:none;width:26px;height:26px;border-radius:13px;border:2px solid var(--ring);display:grid;place-items:center}.lit .tx{flex:1;min-width:0;word-break:break-word}.lit small{display:block;font-size:12px;color:var(--mut)}
+.lit.ok .ck{background:var(--sx);border-color:var(--sx)}.lit.ok .ck svg{display:block}.lit .ck svg{display:none;width:15px;height:15px;stroke:#fff;fill:none;stroke-width:3}
+.lit.ok .tx{text-decoration:line-through;opacity:.5}
+.lit .x{flex:none;width:40px;height:40px;border:0;background:none;color:var(--mut);font-size:22px;border-radius:20px}
+.lisug{display:flex;gap:8px;flex-wrap:wrap}.lisug button{border:1px dashed var(--ring);background:none;border-radius:16px;padding:6px 12px;font-size:14px;color:var(--mut)}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 0 10px;padding:2px 0 4px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;border:1px solid var(--ring);background:var(--sf);border-radius:16px;padding:6px 13px;font-size:14px;color:var(--mut)}
@@ -348,6 +357,12 @@ section:not([hidden]){animation:fi .22s ease-out}
     <div class="sub2" style="text-align:center;margin-top:14px" id="atNota"></div>
   </section>
 
+  <section id="t-lista" hidden>
+    <form id="liForm" class="liadd" autocomplete="off"><input id="liIn" placeholder="Adicionar à lista (ex.: leite, pão)" enterkeyhint="done" maxlength="80"><button type="submit" aria-label="Adicionar">+</button></form>
+    <div id="liSug"></div>
+    <div id="liTudo"></div>
+  </section>
+
   <section id="t-mov" hidden>
     <div class="chips" id="movF"><button data-f="todos">Todos</button><button data-f="saidas">Saídas</button><button data-f="entradas">Entradas</button><button data-f="neutros">↔ Entre contas</button></div>
     <div class="movres" id="movRes"></div>
@@ -359,7 +374,7 @@ section:not([hidden]){animation:fi .22s ease-out}
 </main>
 
 <button class="fab" id="fab" aria-label="Adicionar">+</button>
-<nav><div id="nav"><button data-t="resumo" class="on" aria-label="Resumo" title="Resumo"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button><button data-t="compras" aria-label="Compras" title="Compras"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.2 11h10.6L20 7H6"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg></button><button data-t="metas" aria-label="Metas" title="Metas"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></button></div></nav>
+<nav><div id="nav"><button data-t="resumo" class="on" aria-label="Resumo" title="Resumo"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button><button data-t="compras" aria-label="Compras" title="Compras"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.2 11h10.6L20 7H6"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg></button><button data-t="lista" aria-label="Lista de compras" title="Lista de compras"><svg viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11"/><path d="M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg></button><button data-t="metas" aria-label="Metas" title="Metas"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></button></div></nav>
 
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-label="Menu" aria-hidden="true">
@@ -896,6 +911,7 @@ function render(){
   $("chipSub").textContent = noAt || ct || sa ? "Só tu vês" : ca ? "Conta conjunta, partilhada com a Margarida" : tab === "cat" ? (space === "conjunta" ? "Conta conjunta" : "Conta pessoal") : space === "conjunta" ? "Partilhada com a Margarida" : "Só tu vês";
   { const kA = ca ? "conjunta" : noAt || ct || sa || space !== "conjunta" ? "pessoal" : "conjunta"; setAv($("chipAv"), kA, kA === "pessoal" ? ini : "C"); }
   $("mesRow").hidden = noAt || sa || ca || tab === "cat" || (tab === "resumo" && per !== "mes"); $("fab").hidden = noAt || ct || sa || ca;
+  if (tab === "lista"){ $("chipNome").textContent = "Lista de compras"; $("chipSub").textContent = "Partilhada com a Margarida"; setAv($("chipAv"), "conjunta", "C"); document.documentElement.dataset.space = "conjunta"; $("mesRow").hidden = true; $("fab").hidden = true; }
   $("mesNome").textContent = mesCurto(ym);
   const agora = hoje().slice(0,7), isNow = ym === agora;
   $("next").disabled = ym >= agora;
@@ -907,7 +923,7 @@ function render(){
   const prev = allSai.filter(r => r.data.startsWith(shift(ym,-1)));
   const prevCmp = isNow ? prev.filter(r => Number(r.data.slice(8)) <= dn) : prev;
   const orcMap = {}; if (!semMetas()) orcs.filter(o => o.conta === space).forEach(o => orcMap[o.categoria] = Number(o.valor));
-  if (per === "mes") resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap); else resumoP(all); resumoVis(all,orcMap); extraResumo(all); saldoCard(); alertas(all,orcMap); relatorio(all,orcMap); casalVista(); compras(sai,allSai); contribBox(raw); metas(sai,all,orcMap); movimentos(raw.filter(r => r.data.startsWith(ym) && r.categoria !== SUBS)); catVista(all,orcMap); cartaoVista(); salarioVista(); ativosVista(); pendentes();
+  if (per === "mes") resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap); else resumoP(all); resumoVis(all,orcMap); extraResumo(all); saldoCard(); listaVista(); alertas(all,orcMap); relatorio(all,orcMap); casalVista(); compras(sai,allSai); contribBox(raw); metas(sai,all,orcMap); movimentos(raw.filter(r => r.data.startsWith(ym) && r.categoria !== SUBS)); catVista(all,orcMap); cartaoVista(); salarioVista(); ativosVista(); pendentes();
 }
 function resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap){
   const tot = soma(sai), tp = soma(prevCmp);
@@ -1575,13 +1591,69 @@ document.addEventListener("click", e => { if (e.target.closest("[data-close]")) 
 function setSent(s){ sent = s; [...$("sentSeg").children].forEach(b => b.classList.toggle("on", b.dataset.s === s)); preencheCats($("cat"), s === "saida" ? CATS_S : CATS_E); $("lojaBox").hidden = s !== "saida"; }
 $("sentSeg").onclick = e => { if (e.target.dataset.s) setSent(e.target.dataset.s); };
 $("fab").onclick = () => { $("addPick").hidden = false; $("addManual").hidden = true; setSent("saida"); $("data").value = hoje().slice(0,7) === ym ? hoje() : ym + "-01"; $("serr").textContent = ""; abre("sheet"); };
+/* ---------- lista de compras ---------- */
+let lista = [], liBusy = 0, wake = null;
+const NOMES_U = {"0e37b085-4016-4046-bdc6-e5a56cf832c7":"Guilherme","274ab7f3-1f08-4971-b33d-de12f3e1d8b9":"Margarida"};
+async function carregarLista(){
+  if (liBusy) return;
+  const {data,error} = await sb.from("lista_compras").select("*").eq("arquivado", false).order("criado_em", {ascending:false});
+  if (!error && !liBusy){ lista = data || []; listaVista(); }
+  const h = await sb.from("lista_compras").select("texto").eq("arquivado", true).order("criado_em", {ascending:false}).limit(300);
+  if (!h.error){ liHist = (h.data || []).map(x => x.texto); listaVista(); }
+}
+let liHist = [];
+const liNorm = t => t.trim().replace(/\s+/g," ");
+const liCap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const liKey = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+function listaVista(){
+  if (tab !== "lista") return;
+  const pend = lista.filter(x => !x.feito), feitos = lista.filter(x => x.feito);
+  const item = x => `<div class="lit${x.feito ? " ok" : ""}" role="button" tabindex="0" data-li="${x.id}"><span class="ck"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="tx">${esc(x.texto)}${NOMES_U[x.dono] ? `<small>${NOMES_U[x.dono]}</small>` : ""}</span><button class="x" data-lidel="${x.id}" aria-label="Apagar">×</button></div>`;
+  const ativas = new Set(lista.map(x => liKey(x.texto))), cont = {};
+  liHist.forEach(t => { const k = liKey(t); if (!ativas.has(k)) (cont[k] = cont[k] || {t, n:0}).n++; });
+  const sug = Object.values(cont).sort((a,b) => b.n - a.n).slice(0,10);
+  $("liSug").innerHTML = sug.length ? `<div class="lih" style="margin-top:0"><b>Costumas pôr</b></div><div class="lisug">${sug.map(o => `<button data-lisug="${esc(o.t)}">+ ${esc(o.t)}</button>`).join("")}</div>` : "";
+  $("liTudo").innerHTML = (lista.length ? "" : `<div class="panel" style="text-align:center;padding:28px 20px;margin-top:8px"><b style="font-size:17px">A lista está vazia</b><div class="mut" style="font-size:14px;margin-top:6px">Escreve em cima o que falta comprar. A Margarida vê o mesmo que tu, e podem ir riscando no supermercado.</div></div>`)
+    + (pend.length ? `<div class="lih"><b>Por comprar (${pend.length})</b></div><div class="lil">${pend.map(item).join("")}</div>` : (lista.length ? `<div class="lih"><b>Tudo riscado ✓</b></div>` : ""))
+    + (feitos.length ? `<div class="lih"><b>No carrinho (${feitos.length})</b><button id="liLimpa">Limpar riscados</button></div><div class="lil">${feitos.map(item).join("")}</div>` : "");
+}
+async function liAdd(txt){
+  txt = liCap(liNorm(txt)); if (!txt) return;
+  const k = liKey(txt), ex = lista.find(x => liKey(x.texto) === k);
+  if (ex){ if (ex.feito) return liToggle(ex.id); return; }
+  const tmp = {id:-Date.now(), texto:txt, feito:false, arquivado:false, dono:user && user.id, criado_em:new Date().toISOString()};
+  lista.unshift(tmp); listaVista(); liBusy++;
+  const r = await sb.from("lista_compras").insert({texto:txt}); liBusy--;
+  if (r.error) alert("Não consegui guardar na lista: " + r.error.message);
+  carregarLista();
+}
+async function liToggle(id){
+  const x = lista.find(y => y.id === id); if (!x) return;
+  x.feito = !x.feito; listaVista(); liBusy++;
+  const r = await sb.from("lista_compras").update({feito:x.feito, feito_em:x.feito ? new Date().toISOString() : null}).eq("id", id); liBusy--;
+  if (r.error) alert("Não consegui atualizar: " + r.error.message);
+  carregarLista();
+}
+$("liForm").onsubmit = e => { e.preventDefault(); const v = $("liIn").value; $("liIn").value = ""; v.split(",").forEach(t => liAdd(t)); };
+$("t-lista").onclick = async e => {
+  const sg = e.target.closest("[data-lisug]"); if (sg){ liAdd(sg.dataset.lisug); return; }
+  if (e.target.closest("#liLimpa")){ const fe = lista.filter(x => x.feito), ids = fe.map(x => x.id); lista = lista.filter(x => !x.feito); liHist = fe.map(x => x.texto).concat(liHist); listaVista(); liBusy++; await sb.from("lista_compras").update({arquivado:true}).in("id", ids); liBusy--; carregarLista(); return; }
+  const d = e.target.closest("[data-lidel]"); if (d){ const id = Number(d.dataset.lidel); lista = lista.filter(x => x.id !== id); listaVista(); liBusy++; await sb.from("lista_compras").delete().eq("id", id); liBusy--; carregarLista(); return; }
+  const it = e.target.closest("[data-li]"); if (it) liToggle(Number(it.dataset.li));
+};
+setInterval(() => { if (tab === "lista" && document.visibilityState === "visible") carregarLista(); }, 6000);
+async function ecraLigado(on){
+  try { if (on && "wakeLock" in navigator && !wake){ wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } else if (!on && wake){ await wake.release(); wake = null; } } catch(e){}
+}
+
 function setTab(t){
   if (t === "mov") t = "resumo";
   tab = t;
   if (t === "rel" && user){ const ms = rows.filter(r => r.conta === space && (space === "conjunta" || r.dono === user.id) && !neutro(r)).map(r => r.data.slice(0,7)).sort(); if (ms.length && !ms.includes(ym)) ym = ms[ms.length-1]; }
   if (t === "compras"){ const ms = talRows.filter(r => r.conta === "conjunta" && isSaida(r)).map(r => r.data.slice(0,7)).sort(); if (ms.length && !ms.includes(ym)) ym = ms[ms.length-1]; }
   [...$("nav").children].forEach(b => b.classList.toggle("on", b.dataset.t === (t === "cat" ? "resumo" : t)));
-  ["resumo","compras","metas","mov","ativos","cartao","salario","casal","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
+  ["resumo","compras","lista","metas","mov","ativos","cartao","salario","casal","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
+  ecraLigado(t === "lista"); if (t === "lista") carregarLista();
   render(); scrollTo(0,0);
 }
 function drawer(on){
@@ -1625,7 +1697,7 @@ $("scrim").onclick = () => drawer(false);
 addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
 $("swl").onclick = e => { const b = e.target.closest("[data-sp]"); if (!b) return; space = b.dataset.sp; store.set("casa.conta", space); drawer(false); busca = ""; $("busca").value = ""; if (SEC.includes(tab)) setTab("resumo"); else { render(); scrollTo(0,0); } };
 $("drawer").addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (!g) return; drawer(false); setTab(g.dataset.go === "resumo" && !SEC.includes(tab) ? tab : g.dataset.go); });
-const BUILD = "20261221001038";
+const BUILD = "20261222154627";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
