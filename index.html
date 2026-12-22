@@ -1194,7 +1194,7 @@ const UTIL = [
 let ctUt = "luz";
 const ctDe = r => { if (r.categoria === "Renda" && isSaida(r) && r.origem !== "talao") return "renda"; if (r.categoria !== "Contas fixas" || r.origem === "talao" || !isSaida(r)) return null; const n = r.loja || r.item || ""; const u = UTIL.find(u => u.re.test(n)); return u ? u.k : null; };
 const FUEL_LOJA = /^(bp|repsol|moeve|petropostos|galp|prio|cepsa|shell)\b|posto|est servico (moeve|petropostos|e\. ?s)|taveiro/i, FUEL_ITEM = /gasolina|gas[óo]leo|combust/i;
-const eFuel = r => isSaida(r) && r.origem !== "talao" && num(r) >= 6 && r.categoria !== "Tabaco" && !/pneus/i.test(r.loja || "") && (FUEL_ITEM.test(r.item || "") || FUEL_LOJA.test(r.loja || "") || (r.categoria === "Transportes" && /intermarch/i.test(r.loja || "")));
+const eFuel = r => isSaida(r) && r.origem !== "talao" && num(r) >= 10 && r.categoria !== "Tabaco" && !/pneus/i.test(r.loja || "") && (FUEL_ITEM.test(r.item || "") || FUEL_LOJA.test(r.loja || "") || (r.categoria === "Transportes" && /intermarch/i.test(r.loja || "")));
 let gaPer = "a1";
 function gasVista(){
   if (tab !== "gasolina" || !user) return;
@@ -1218,7 +1218,7 @@ function gasVista(){
   if (ms.length > 2) ins.push({h:`Mês mais caro: ${mesCurto(ms[0][0])} (${eur(ms[0][1])})`, p:`O mais barato foi ${mesCurto(ms[ms.length-1][0])} (${eur(ms[ms.length-1][1])}).`});
   if (W.length > 1){ const d = Math.round(dAte(W[W.length-1].data) - dAte(W[0].data)); if (d > 0) ins.push({g:"●", h:`Abasteces de ${Math.round(d/(W.length-1))} em ${Math.round(d/(W.length-1))} dias, em média`, p:`${W.length} abastecimentos entre ${fmtDia(W[W.length-1].data)} e ${fmtDia(W[0].data)}.`}); }
   const lj = ordena(por(W,"loja")); if (lj.length > 1) ins.push({g:"●", h:`O sítio onde mais abasteces: ${lj[0][0]}`, p:`${eur(lj[0][1])} em ${W.filter(r => r.loja === lj[0][0]).length} abastecimentos.`});
-  ins.push({g:"●", h:"Não sei quantos litros foram", p:"Os extratos só trazem o valor, por isso não calculo o preço por litro nem o consumo. Pagamentos abaixo de 6 € num posto contam como outras coisas, não como combustível."});
+  ins.push({g:"●", h:"Não sei quantos litros foram", p:"Os extratos só trazem o valor, por isso não calculo o preço por litro nem o consumo. Pagamentos abaixo de 10 € num posto contam como outras coisas, não como combustível."});
   $("gaIns").innerHTML = ins.map(i => `<div class="in"><span class="g ${i.tone||""}">${i.g||"●"}</span><div><b>${esc(i.h)}</b><span class="p">${esc(i.p)}</span></div></div>`).join("");
   const nCh = gaPer === "m1" ? 3 : gaPer === "m3" ? 6 : gaPer === "a1" ? 12 : Math.min(36, Math.max(6, nMes)), fim = mi(hj.slice(0,7)), all = {}; G.forEach(r => { const m = r.data.slice(0,7); all[m] = (all[m] || 0) + num(r); });
   const it = []; for (let i = fim - nCh + 1; i <= fim; i++){ const m = mFrom(i), v = all[m] || 0; it.push({v, lab:mAbrev(m), tip:`${mesCurto(m)}: ${v ? eur(v) : "sem abastecimentos"}`}); }
@@ -2023,7 +2023,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261222165829";
+const BUILD = "20261222170013";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
