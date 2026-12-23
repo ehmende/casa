@@ -189,6 +189,7 @@ section:not([hidden]){animation:fi .22s ease-out}
 .hcard{display:block;width:100%;text-align:left;background:var(--sf);border:1px solid var(--ring);border-radius:14px;padding:14px 16px;margin-top:10px;box-shadow:0 1px 2px rgba(16,24,40,.05)}.hcard b{display:block;font-size:13px;color:var(--mut);font-weight:600}.hcard .hres{display:block;font-size:20px;font-weight:700;margin-top:2px}.hcard small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 0 10px;padding:2px 0 4px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
+#areaChips{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}
 .chips button{flex:none;border:1px solid var(--ring);background:var(--sf);border-radius:16px;padding:6px 13px;font-size:14px;color:var(--mut)}
 .chips button.on{border-color:var(--btn);color:var(--btn);font-weight:600}
 .movres{font-size:13px;color:var(--mut);margin:0 0 4px}
@@ -1752,7 +1753,7 @@ $("tsave").onclick = async () => {
 };
 
 /* ---------- janelas ---------- */
-const abre = id => $(id).showModal();
+const abre = id => { const d = $(id); d.showModal(); try { history.pushState({dlg:id, t:tab}, ""); } catch(e){} d.addEventListener("close", () => { try { if (history.state && history.state.dlg === id) history.back(); } catch(e){} }, {once:true}); };
 document.addEventListener("click", e => { if (e.target.closest("[data-close]")) e.target.closest("dialog").close(); });
 function setSent(s){ sent = s; [...$("sentSeg").children].forEach(b => b.classList.toggle("on", b.dataset.s === s)); preencheCats($("cat"), s === "saida" ? CATS_S : CATS_E); $("lojaBox").hidden = s !== "saida"; }
 $("sentSeg").onclick = e => { if (e.target.dataset.s) setSent(e.target.dataset.s); };
@@ -1862,7 +1863,7 @@ async function carregarCasa(){
 function areaChips(){
   const L = CAS.includes(tab) ? CAS : dinLista(), at = tab === "cat" ? "resumo" : tab;
   $("areaChips").innerHTML = L.map(x => `<button data-ch="${x}" class="${x === at ? "on" : ""}">${NOME_SEC[x]}</button>`).join("");
-  const on = $("areaChips").querySelector(".on"); if (on && on.scrollIntoView) on.scrollIntoView({inline:"center", block:"nearest"});
+  const box = $("areaChips"), on = box.querySelector(".on"); if (on){ const go = () => { box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; }; go(); setTimeout(go, 60); }
 }
 function hojeVista(){
   if (tab !== "hoje") return;
@@ -1888,6 +1889,7 @@ function casaVista(){
 }
 function lembCard(){
   const el = $("lembCard"); if (!el) return;
+  if (space !== "conjunta"){ el.innerHTML = ""; return; }
   const L = [];
   casaIt.forEach(x => { if (x.tipo === "tarefa" && !x.feito && x.data){ const n = diasAte(x.data); if (n <= 2) L.push({t:x.titulo, n, k:0}); } if (x.tipo === "data"){ const o = proxOc(x); if (o){ const n = diasAte(o); if (n >= 0 && n <= 7) L.push({t:x.titulo, n, k:1}); } } });
   L.sort((a,b) => a.n - b.n);
@@ -1930,7 +1932,7 @@ const casaClick = async e => {
 ["tarefas","datas"].forEach(k => $("t-" + k).onclick = casaClick);
 document.addEventListener("click", e => { if (e.target.closest("[data-go-casa]")) setTab("hoje"); const g = e.target.closest("[data-goto]"); if (g) setTab(g.dataset.goto); });
 
-function setTab(t){
+function setTab(t, daVolta){
   if (t === "mov") t = "resumo";
   if (PERS.includes(t) && space !== "pessoal"){ space = "pessoal"; store.set("casa.conta", space); }
   else if (CONJ.includes(t) && space !== "conjunta"){ space = "conjunta"; store.set("casa.conta", space); }
@@ -1942,7 +1944,14 @@ function setTab(t){
   ["resumo","compras","contas","lista","hoje","tarefas","tratar","datas","gasolina","metas","mov","ativos","cartao","salario","casal","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
   ecraLigado(t === "lista"); if (t === "lista") carregarLista(); if (CAS.includes(t)){ carregarCasa(); if (t === "hoje" || t === "tratar") carregarPT(); if (t === "hoje") carregarLista(); }
   render(); scrollTo(0,0);
+  try { if (!daVolta && !(history.state && history.state.t === t)) history.pushState({t, s:space}, ""); } catch(e){}
 }
+try { history.replaceState({t:"resumo"}, ""); } catch(e){}
+addEventListener("popstate", e => {
+  const d = document.querySelector("dialog[open]"); if (d){ d.close(); return; }
+  if ($("drawer") && $("drawer").classList.contains("on")){ drawer(false); try { history.pushState({t:tab, s:space}, ""); } catch(x){} return; }
+  const st = e.state; if (st && st.t && st.t !== tab){ if (st.s && st.s !== space){ space = st.s; store.set("casa.conta", space); } setTab(st.t, true); }
+});
 function drawer(on){
   const d = $("drawer");
   if (on){
@@ -2023,7 +2032,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261222170013";
+const BUILD = "20261223154547";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
