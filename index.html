@@ -189,6 +189,8 @@ section:not([hidden]){animation:fi .22s ease-out}
 .hcard{display:block;width:100%;text-align:left;background:var(--sf);border:1px solid var(--ring);border-radius:14px;padding:14px 16px;margin-top:10px;box-shadow:0 1px 2px rgba(16,24,40,.05)}.hcard b{display:block;font-size:13px;color:var(--mut);font-weight:600}.hcard .hres{display:block;font-size:20px;font-weight:700;margin-top:2px}.hcard small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 0 10px;padding:2px 0 4px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
+.insMais{display:block;width:100%;border:0;background:none;color:var(--sx);font-size:14px;font-weight:600;padding:10px 0 2px;text-align:center}
+.in[hidden]{display:none}
 #areaChips{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}
 .chips button{flex:none;border:1px solid var(--ring);background:var(--sf);border-radius:16px;padding:6px 13px;font-size:14px;color:var(--mut)}
 .chips button.on{border-color:var(--btn);color:var(--btn);font-weight:600}
@@ -981,6 +983,20 @@ function relatorio(all,orcMap){
 }
 const SEM_METAS = ["0e37b085-4016-4046-bdc6-e5a56cf832c7"];
 const semMetas = () => space === "pessoal" && !!user && SEM_METAS.includes(user.id);
+const INS_MAX = 3, insAberto = new Set();
+function capIns(){
+  document.querySelectorAll(".ins").forEach((p, i) => {
+    const it = [...p.children].filter(c => c.classList.contains("in")); p.querySelectorAll(".insMais").forEach(x => x.remove());
+    if (it.length <= INS_MAX) return;
+    const k = p.id || ("i" + i + (p.closest("section") ? p.closest("section").id : "")), ab = insAberto.has(k);
+    it.forEach((c, j) => { c.hidden = !ab && j >= INS_MAX; });
+    const b = document.createElement("button"); b.className = "insMais"; b.textContent = ab ? "Ver menos" : `Ver mais (${it.length - INS_MAX})`;
+    b.onclick = () => { ab ? insAberto.delete(k) : insAberto.add(k); capIns(); };
+    p.appendChild(b);
+  });
+}
+let capBusy = false, capT = 0;
+new MutationObserver(() => { if (capBusy) return; clearTimeout(capT); capT = setTimeout(() => { capBusy = true; try { capIns(); } finally { setTimeout(() => { capBusy = false; }, 0); } }, 60); }).observe(document.querySelector("main"), {childList:true, subtree:true});
 function render(){
   if (tab === "metas" && semMetas()){ setTab("resumo"); return; }
   const ini = user && user.email ? user.email[0].toUpperCase() : "P", noAt = tab === "ativos", ct = tab === "cartao", sa = tab === "salario", ca = tab === "casal", co = tab === "contas";
@@ -988,7 +1004,7 @@ function render(){
   $("chipNome").textContent = tab === "rel" ? "Relatório do mês" : noAt ? "Ativos" : ct ? "Cartão refeição" : sa ? "Salário" : tab === "gasolina" ? "Gasolina e gasóleo" : ca ? "Casal" : co ? "Contas da casa" : tab === "cat" ? (catSel || lojaSel) : space === "conjunta" ? "Conta conjunta" : "Conta pessoal";
   $("chipSub").textContent = noAt || ct || sa ? "Só tu vês" : ca ? "Conta conjunta, partilhada com a Margarida" : co ? "Renda, luz, gás, água e internet" : tab === "cat" ? (space === "conjunta" ? "Conta conjunta" : "Conta pessoal") : space === "conjunta" ? "Partilhada com a Margarida" : "Só tu vês";
   { const kA = ca || co ? "conjunta" : noAt || ct || sa || space !== "conjunta" ? "pessoal" : "conjunta"; setAv($("chipAv"), kA, kA === "pessoal" ? ini : "C"); }
-  $("mesRow").hidden = noAt || sa || ca || co || tab === "gasolina" || tab === "cat" || (tab === "resumo" && per !== "mes"); $("fab").hidden = noAt || ct || sa || ca || co || tab === "gasolina";
+  $("mesRow").hidden = noAt || sa || ca || co || tab === "gasolina" || tab === "cat" || (tab === "resumo" && per !== "mes"); $("fab").hidden = !["resumo","compras"].includes(tab) || CAS.includes(tab);
   if (CAS.includes(tab)){ $("chipNome").textContent = {hoje:"Casa", lista:"Lista de compras", tarefas:"Tarefas da casa", datas:"Datas importantes"}[tab]; $("chipSub").textContent = "Partilhada com a Margarida"; setAv($("chipAv"), "conjunta", "C"); document.documentElement.dataset.space = "conjunta"; $("mesRow").hidden = true; $("fab").hidden = true; }
   areaChips();
   $("mesNome").textContent = mesCurto(ym);
@@ -2032,7 +2048,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261223154547";
+const BUILD = "20261223154829";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
