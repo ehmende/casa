@@ -392,11 +392,25 @@ section:not([hidden]){animation:fi .22s ease-out}
   </section>
 
   <section id="t-plano" hidden>
-    <div class="panel" id="plTop"></div>
-    <h2>E se gastarmos menos?</h2>
-    <div class="panel" id="plCut"></div>
-    <h2>Reserva de segurança</h2>
-    <div class="panel" id="plRes"></div>
+    <div class="seg" id="plSeg"><button data-pv="ac">Acompanhar</button><button data-pv="re">Regras</button></div>
+    <div id="plAcBox">
+      <div class="panel" id="plAcTop"></div>
+      <h2>Gastos da casa por mês</h2>
+      <div class="panel" id="plAcG"></div>
+      <h2>O que enviámos para a casa</h2>
+      <div class="panel" id="plAcC"></div>
+      <h2>Onde fugimos ao plano</h2>
+      <div class="panel" id="plAcR"></div>
+    </div>
+    <div id="plReBox">
+      <div class="panel" id="plTop"></div>
+      <h2>Limites mensais da casa</h2>
+      <div class="panel" id="plRules"></div>
+      <h2>E se gastarmos menos?</h2>
+      <div class="panel" id="plCut"></div>
+      <h2>Reserva de segurança</h2>
+      <div class="panel" id="plRes"></div>
+    </div>
   </section>
 
   <section id="t-meu" hidden>
@@ -984,9 +998,21 @@ $("csSeg").onclick = e => { const b = e.target.closest("[data-cp]"); if (!b) ret
 
 /* ---------- plano ---------- */
 let plC = Number(store.get("plano.c")) || 800, plCut = 0, plTim = 0, plCfg = false;
+let plLim = {}, plLTim = 0, plV = store.get("casa.plV") === "re" ? "re" : "ac";
 async function plCarregar(){
   plCfg = true;
-  try { const {data} = await sb.from("casa_config").select("v").eq("k","plano.contrib").maybeSingle(); if (data && Number(data.v) > 0 && Number(data.v) !== plC){ plC = Number(data.v); store.set("plano.c", plC); if (tab === "plano") planoVista(); if (tab === "meu") meuVista(); } } catch(e){}
+  try {
+    const {data} = await sb.from("casa_config").select("k,v").in("k", ["plano.contrib","plano.lim"]); let mud = false;
+    (data || []).forEach(x => {
+      if (x.k === "plano.contrib" && Number(x.v) > 0 && Number(x.v) !== plC){ plC = Number(x.v); store.set("plano.c", plC); mud = true; }
+      if (x.k === "plano.lim"){ try { plLim = JSON.parse(x.v) || {}; mud = true; } catch(e){} }
+    });
+    if (mud){ if (tab === "plano") planoVista(); if (tab === "meu") meuVista(); }
+  } catch(e){}
+}
+function plGuardaLim(){
+  clearTimeout(plLTim);
+  plLTim = setTimeout(async () => { try { await sb.from("casa_config").upsert({k:"plano.lim", v:JSON.stringify(plLim)}); } catch(e){} }, 700);
 }
 function plGuarda(){
   store.set("plano.c", plC); clearTimeout(plTim);
@@ -1005,16 +1031,29 @@ function custoCasa(){
     if (best){ rendaM = Number(best[0]); extra = Math.max(0, rendaT - rendaM*n); }
     const media = (soma(sai) - extra - casaT - ap)/n, cm = {...cat}; delete cm["Casa"]; delete cm["Renda"];
     const mensal = Object.fromEntries(Object.entries(cm).map(([k,v]) => [k, v/n])), fixas = mensal["Contas fixas"]||0;
-    return {n, ms, media, rendaM, mensal, fixas, resto: media - rendaM - fixas + ap/n};
+    return {n, ms, media, rendaM, mensal, fixas, casaM: casaT/n, extraM: extra/n, resto: media - rendaM - fixas + ap/n};
   } finally { csP = old; }
+}
+const PL_IMP = ["Viagens","Natal"];
+function plModelo(K){
+  const h0 = shift(hoje().slice(0,7), -12), ut = soma(rows.filter(r => r.conta === "conjunta" && r.data.slice(0,7) >= h0 && num(r) >= 2 && ["luz","gas","agua","net"].includes(ctDe(r)) && r.categoria === "Contas fixas"))/12;
+  const v = Object.entries(K.mensal).filter(([k]) => k !== "Contas fixas" && !PL_IMP.includes(k) && k !== "Casa").sort((a,b) => b[1]-a[1]), top = v.slice(0,6).map(([k]) => k), rest = v.slice(6).reduce((a,[,x]) => a + x, 0);
+  const it = [{k:"Renda", nome:"Renda", g:"fix", d:Math.round(K.rendaM)}, {k:"Contas fixas", nome:"Luz, água, gás e internet", g:"fix", d:Math.round(Math.max(ut, K.fixas))}];
+  top.forEach(k => it.push({k, nome:k, g:"var", d:Math.round(K.mensal[k])}));
+  if (v.length > 6) it.push({k:"__out", nome:"Outros", g:"var", d:Math.round(rest)});
+  it.push({k:"__imp", nome:"Imprevistos e viagens", g:"imp", d:100});
+  it.forEach(x => { x.lim = plLim[x.k] != null ? Number(plLim[x.k]) : x.d; });
+  return {it, top, P: it.reduce((a,x) => a + x.lim, 0), varT: it.filter(x => x.g === "var").reduce((a,x) => a + x.lim, 0)};
 }
 const eurS = v => (v < 0 ? "−" : "") + eur(Math.abs(v));
 function planoVista(){
   if (tab !== "plano") return;
   if (!plCfg) plCarregar();
   const K = custoCasa();
-  if (!K){ ["plTop","plCut","plRes"].forEach(i => $(i).innerHTML = '<div class="empty">Ainda não há dados da conta conjunta para planear.</div>'); return; }
-  const poup = K.resto * plCut/100, custo = K.media - poup, entra = plC*2, sobra = entra - custo, sug = Math.ceil(K.media*1.1/2/10)*10;
+  if (!K){ ["plTop","plRules","plCut","plRes","plAcTop","plAcG","plAcC","plAcR"].forEach(i => $(i).innerHTML = '<div class="empty">Ainda não há dados da conta conjunta para planear.</div>'); return; }
+  const M = plModelo(K), poup = M.varT * plCut/100, custo = M.P - poup, entra = plC*2, sobra = entra - custo, sug = Math.ceil(M.P*1.1/2/10)*10;
+  [...$("plSeg").children].forEach(b => b.classList.toggle("on", b.dataset.pv === plV)); $("plAcBox").hidden = plV !== "ac"; $("plReBox").hidden = plV !== "re";
+  if (plV === "ac") plAcomp(K, M);
   const tone = sobra >= 0 ? "good" : "bad";
   const h0 = shift(hoje().slice(0,7), -12), h1 = hoje().slice(0,7), CT = rows.filter(r => r.conta === "conjunta" && r.categoria === CONTRIB && r.data.slice(0,7) >= h0 && r.data.slice(0,7) < h1);
   const hist12 = CT.length ? {g: soma(CT.filter(r => r.loja === "Guilherme"))/12, m: soma(CT.filter(r => r.loja === "Margarida"))/12} : null;
@@ -1026,24 +1065,57 @@ function planoVista(){
     <div class="stats"><div><b>${eur(entra)}</b><span>entra</span></div><div><b>${eur(custo)}</b><span>custo normal</span></div><div><b>${eurS(sobra*12)}</b><span>por ano</span></div></div>
     <div class="plsug"><span>Para cobrir o custo normal com 10 % de folga, cada um envia cerca de <b>${eur(sug)}</b>.</span>${sug !== plC ? `<button data-pl="=${sug}">Usar</button>` : ""}</div>
     ${hist12 ? `<div class="sub2" style="margin-top:10px">Na prática, nos últimos 12 meses enviaram em média ${eur(hist12.g)} (Guilherme) e ${eur(hist12.m)} (Margarida) por mês, em transferências pontuais.</div>` : ""}
-    <div class="sub2" style="margin-top:10px">Custo normal calculado com ${K.n} ${K.n === 1 ? "mês" : "meses"} da casa nova, sem gastos pontuais. Quanto mais meses, mais fiável.</div>`;
-  const vars = Object.entries(K.mensal).filter(([k]) => k !== "Contas fixas").sort((a,b) => b[1]-a[1]).slice(0,5), om = {}; orcs.filter(o => o.conta === "conjunta").forEach(o => om[o.categoria] = Number(o.valor));
+    <div class="sub2" style="margin-top:10px">O custo normal é a soma dos limites que definiste em baixo. Os valores iniciais vêm da média de ${K.n} ${K.n === 1 ? "mês" : "meses"} da casa nova.</div>`;
+  const lnR = x => `<div class="row mpr"><div>${esc(x.nome)}</div><div class="rt"><input data-pq="${esc(x.k)}" inputmode="decimal" value="${+Number(x.lim).toFixed(2)}" aria-label="Limite mensal de ${esc(x.nome)}"><span class="u">€</span></div></div>`;
+  $("plRules").innerHTML = [["fix","Todos os meses"],["var","Variáveis"],["imp","Imprevistos"]].map(([g,t],i) => `<div class="sub2" style="${i ? "margin-top:12px;" : ""}font-weight:650;color:var(--tx)">${t}</div>` + M.it.filter(x => x.g === g).map(lnR).join("")).join("") + `<div class="row" style="font-weight:700"><div>Total do plano</div><div class="v">${eur(M.P)}</div></div>`;
+  const vars = M.it.filter(x => x.g === "var").slice(0,5).map(x => [x.nome, x.lim, x.k]), om = {}; orcs.filter(o => o.conta === "conjunta").forEach(o => om[o.categoria] = Number(o.valor));
   $("plCut").innerHTML = `<div class="seg">${[0,5,10,15,20].map(x => `<button data-pc="${x}"${x === plCut ? ' class="on"' : ""}>${x ? "−" + x + " %" : "Como está"}</button>`).join("")}</div>
-    <div class="mut" style="font-size:14px;margin-bottom:6px">${plCut ? `Cortando ${plCut} % nas despesas variáveis poupam <b style="color:var(--tx)">${eur(poup)}</b> por mês, ${eur(poup*12)} por ano.` : `As despesas variáveis são ${eur(K.resto)} por mês. Escolhe um corte para ver o efeito.`}</div>`
-    + vars.map(([k,v]) => `<div class="row"><div>${esc(k)}<small>${om[k] ? `orçamento ${eur(om[k])}` : "sem orçamento"} · ${pct(v, K.resto)} % das variáveis</small></div><div class="v">${eur(v*(1-plCut/100))}</div></div>`).join("");
+    <div class="mut" style="font-size:14px;margin-bottom:6px">${plCut ? `Cortando ${plCut} % nas despesas variáveis poupam <b style="color:var(--tx)">${eur(poup)}</b> por mês, ${eur(poup*12)} por ano.` : `As despesas variáveis planeadas são ${eur(M.varT)} por mês. Escolhe um corte para ver o efeito.`}</div>`
+    + vars.map(([nm,v,k]) => `<div class="row"><div>${esc(nm)}<small>${om[k] ? `orçamento ${eur(om[k])}` : "limite do plano"} · ${pct(v, M.varT)} % das variáveis</small></div><div class="v">${eur(v*(1-plCut/100))}</div></div>`).join("");
   const sl = saldos.filter(x => x.conta === "conjunta").sort((a,b) => a.data.localeCompare(b.data)), sd = sl.length ? Number(sl[sl.length-1].saldo) : null;
   if (sd == null){ $("plRes").innerHTML = '<div class="empty">Falta o saldo da conta conjunta.</div>'; }
   else {
-    const alvo = K.media*3, falta = Math.max(0, alvo - sd), mes = sobra > 0 ? Math.ceil(falta/sobra) : null, tem = objs.some(o => o.conta === "conjunta" && /reserva/i.test(o.nome));
-    $("plRes").innerHTML = `<div class="hero" style="font-size:34px">${(sd/K.media).toLocaleString("pt-PT",{maximumFractionDigits:1})} meses</div>
+    const alvo = M.P*3, falta = Math.max(0, alvo - sd), mes = sobra > 0 ? Math.ceil(falta/sobra) : null, tem = objs.some(o => o.conta === "conjunta" && /reserva/i.test(o.nome));
+    $("plRes").innerHTML = `<div class="hero" style="font-size:34px">${(sd/M.P).toLocaleString("pt-PT",{maximumFractionDigits:1})} meses</div>
       <div class="delta"><span class="mut">de custo normal cobertos pelo saldo de ${eur(sd)}</span></div>
       <div class="sub2" style="margin-top:10px">${falta <= 0 ? "Já têm a reserva de 3 meses." : `Uma reserva de 3 meses são ${eur(alvo)}. Faltam ${eur(falta)}${mes ? `, o que com ${eur(sobra)} de sobra por mês dá cerca de ${mes} ${mes === 1 ? "mês" : "meses"}` : ""}.`}</div>`
       + (falta > 0 && !tem ? `<button class="plbtn" id="plMeta">Criar a meta "Reserva da casa"</button>` : "");
     csRes = {alvo, mes, sd};
   }
 }
-let csRes = null;
+let csRes = null, plAcD = null;
+function plAcomp(K, M){
+  const ag = hoje().slice(0,7), J = rows.filter(r => r.conta === "conjunta" && !neutro(r)), ms = [...new Set(J.map(r => r.data.slice(0,7)))].filter(m => m < ag).sort().slice(-6), n = ms.length;
+  if (!n){ ["plAcTop","plAcG","plAcC","plAcR"].forEach(i => $(i).innerHTML = i === "plAcTop" ? '<div class="empty">Ainda não há meses completos na conta conjunta.</div>' : ""); return; }
+  const nova = ms.filter(m => m >= CASA_NOVA), m3 = (nova.length ? nova : ms).slice(-3), k3 = m3.length, sai = J.filter(isSaida), apo = J.filter(r => !isSaida(r) && r.categoria === APOIO), dm = (l, m) => l.filter(r => r.data.slice(0,7) === m);
+  const exRenda = m => m >= CASA_NOVA ? Math.max(0, soma(dm(sai.filter(r => r.categoria === "Renda"), m)) - K.rendaM) : 0;
+  const liq = m => soma(dm(sai, m)) - soma(dm(apo, m)) - soma(dm(sai.filter(r => r.categoria === "Casa"), m)) - exRenda(m), vals = ms.map(m => ({lab:mpMes(m), v:liq(m), m, gap:liq(m) - M.P}));
+  const med3 = m3.reduce((a,m) => a + liq(m), 0)/k3, pont = (soma(sai.filter(r => r.categoria === "Casa" && m3.includes(r.data.slice(0,7)))) + m3.reduce((a,m) => a + exRenda(m), 0))/k3, gap = med3 - M.P;
+  const CT = rows.filter(r => r.conta === "conjunta" && r.categoria === CONTRIB), h0 = shift(ag, -12), m12 = soma(CT.filter(r => r.data.slice(0,7) >= h0 && r.data.slice(0,7) < ag))/12, entP = plC*2;
+  let ch = "";
+  if (n >= 3){ const ult = vals[n-1].gap, ant = vals.slice(0, n-1).reduce((a,o) => a + o.gap, 0)/(n-1); ch = ult < ant - 20 ? '<span class="mpch good">▼ A aproximar-nos do plano</span>' : ult > ant + 20 ? '<span class="mpch bad">▲ A afastar-nos do plano</span>' : '<span class="mpch neu">● Estável</span>'; }
+  const lin2 = (tit, ent, gas, po) => { po = po || 0; const tot = gas + po, sob = ent - tot, esc = Math.max(ent, tot, 1), w = v => (Math.max(0, v)/esc*100).toFixed(1) + "%";
+    return `<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:14px"><b>${tit}</b><span style="color:var(--${sob >= 0 ? "good" : "bad"});font-weight:650">${sob >= 0 ? "sobram " + eur(sob) : "faltam " + eur(-sob)}</span></div>
+      <div style="display:flex;height:16px;border-radius:8px;overflow:hidden;margin-top:6px;background:var(--gr)"><i style="width:${w(gas)};background:var(--s1)"></i>${po > 0 ? `<i style="width:${w(po)};background:var(--s2)"></i>` : ""}${sob >= 0 ? `<i style="width:${w(sob)};background:var(--good)"></i>` : ""}</div><div class="sub2" style="margin-top:4px">entram ${eur(ent)} · gastos ${eur(gas)}${po > 0 ? ` · pontuais ${eur(po)}` : ""}</div></div>`; };
+  $("plAcTop").innerHTML = `<div class="mut" style="font-size:13px">Cada mês na conta conjunta</div>${lin2("O plano", entP, M.P)}${lin2("Como tem sido", m12, med3, pont)}
+    <div class="sub2" style="display:flex;gap:14px;margin-top:12px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--s1);margin-right:5px"></i>Gastos</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--s2);margin-right:5px"></i>Pontuais</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--good);margin-right:5px"></i>Sobra</span></div>
+    <div class="sub2" style="margin-top:8px">Como tem sido: média de ${eur(m12)} enviados nos últimos 12 meses e ${eur(med3)} de gastos normais por mês (${k3} ${k3 === 1 ? "mês" : "meses"} da casa nova). Pontuais são a caução e os móveis e equipamento da casa.</div>${ch ? `<div>${ch}</div>` : ""}`;
+  plAcD = {pg: vals.map(o => `${mesCurto(o.m)}: a casa gastou ${eur(o.v)} sem pontuais, plano ${eur(M.P)} (${o.gap > 1 ? "+" : o.gap < -1 ? "−" : ""}${eur(Math.abs(o.gap))})`)};
+  $("plAcG").innerHTML = mpBarras(vals, M.P, o => o.v > M.P + 1 ? "var(--bad)" : "var(--s1)", "pg") + `<div class="mpc" id="plAcGc">${esc(plAcD.pg[n-1])}</div><div class="sub2">Sem móveis nem caução. Vermelho: a casa gastou mais do que o plano nesse mês. Toca numa barra para ver os valores.</div>`;
+  const env = ms.map(m => ({lab:mpMes(m), v:soma(CT.filter(r => r.data.slice(0,7) === m)), m}));
+  plAcD.pc = env.map(o => `${mesCurto(o.m)}: enviámos ${eur(o.v)}, plano ${eur(entP)}`);
+  $("plAcC").innerHTML = mpBarras(env, entP, o => o.v >= entP ? "var(--good)" : "var(--s2)", "pc") + `<div class="mpc" id="plAcCc">${esc(plAcD.pc[n-1])}</div><div class="sub2">Soma dos dois. Plano: ${eur(plC)} cada um. Média dos últimos 12 meses: <b style="color:var(--tx)">${eur(m12)}</b> por mês.</div>`;
+  const s3 = sai.filter(r => m3.includes(r.data.slice(0,7))), ap3 = soma(apo.filter(r => m3.includes(r.data.slice(0,7)))), g = r => { const c = r.categoria; if (c === "Casa") return "__skip"; return c === "Renda" || c === "Contas fixas" ? c : PL_IMP.includes(c) ? "__imp" : M.top.includes(c) ? c : "__out"; }, real = {};
+  s3.forEach(r => { const k = g(r); real[k] = (real[k]||0) + num(r); }); real["Renda"] = (real["Renda"]||0) - ap3 - m3.reduce((a,m) => a + exRenda(m), 0);
+  const ln = M.it.map(x => ({nome:x.nome, r:(real[x.k]||0)/k3, p:x.lim})).filter(x => x.r > 0.5 || x.p > 0.5).sort((a,b) => (b.r - b.p) - (a.r - a.p)), top = Math.max(...ln.map(x => Math.max(x.r, x.p)), 1);
+  const lin = (x,i) => { const d = x.r - x.p, over = d > 1; return `<div${i ? ' style="margin-top:14px"' : ""}><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px"><span>${esc(x.nome)}</span><b style="color:${over ? "var(--bad)" : "var(--mut)"};font-weight:650">${over ? "+" + eur(d) : d < -1 ? "−" + eur(-d) : "no plano"}</b></div><div class="mpbar"><i style="width:${x.r/top*100}%;background:var(--${over ? "bad" : "s1"})"></i><b style="left:calc(${x.p/top*100}% - 1px)"></b></div></div>`; };
+  const fora = ln.filter(x => x.r - x.p > 1), dentro = ln.filter(x => x.r - x.p <= 1);
+  $("plAcR").innerHTML = (fora.length ? fora.map(lin).join("") : '<div class="empty" style="padding:6px 0">A casa está dentro do plano em tudo.</div>') + (dentro.length ? `<details class="mais" style="margin-top:14px"><summary style="padding-left:0">Dentro do plano (${dentro.length})</summary><div style="margin-top:8px">${dentro.map(lin).join("")}</div></details>` : "") + `<div class="sub2" style="margin-top:12px">A barra é o que a casa gasta em média; o traço preto é o limite. Médias dos últimos ${k3} ${k3 === 1 ? "mês" : "meses"} completos.</div>`;
+}
+$("plSeg").onclick = e => { const b = e.target.closest("[data-pv]"); if (!b) return; plV = b.dataset.pv; store.set("casa.plV", plV); planoVista(); };
+
 $("t-plano").addEventListener("click", async e => {
+  const bb = e.target.closest("[data-mb]"); if (bb && plAcD){ const [k,i] = bb.dataset.mb.split(":"), el = $(k === "pg" ? "plAcGc" : "plAcCc"); if (el) el.textContent = (plAcD[k] || [])[+i] || ""; return; }
   const b = e.target.closest("[data-pl]"), c = e.target.closest("[data-pc]");
   if (b){ const v = b.dataset.pl; plC = Math.max(0, v[0] === "=" ? Number(v.slice(1)) : plC + Number(v)); plGuarda(); planoVista(); return; }
   if (c){ plCut = Number(c.dataset.pc); planoVista(); return; }
@@ -1054,7 +1126,9 @@ $("t-plano").addEventListener("click", async e => {
     e.target.remove();
   }
 });
-$("t-plano").addEventListener("change", e => { if (e.target.id !== "plIn") return; plC = Math.max(0, Math.round(Number(String(e.target.value).replace(",", ".")) || 0)); plGuarda(); planoVista(); });
+$("t-plano").addEventListener("change", e => {
+  const q = e.target.dataset && e.target.dataset.pq; if (q){ plLim[q] = Math.max(0, Number(String(e.target.value).replace(",", ".")) || 0); plGuardaLim(); planoVista(); return; }
+  if (e.target.id !== "plIn") return; plC = Math.max(0, Math.round(Number(String(e.target.value).replace(",", ".")) || 0)); plGuarda(); planoVista(); });
 
 
 /* ---------- o meu plano (pessoal) ---------- */
@@ -2261,7 +2335,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261225192427";
+const BUILD = "20261225192917";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
