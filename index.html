@@ -1065,7 +1065,7 @@ function meuVista(){
     <div class="delta"><span class="mut">${eur(sobra*12)} por ano com os limites que definiste em baixo</span></div>
     <div class="stats"><div><b>${eur(en)}</b><span>entra</span></div><div><b>${eur(gastos)}</b><span>planeado</span></div><div><b>${eurS(hoje3)}</b><span>como há ${n} ${n === 1 ? "mês" : "meses"}</span></div></div>
     <div class="sub2" style="margin-top:10px">O que entra é a média de ${n} ${n === 1 ? "mês" : "meses"} (${mesCurto(m3[0])}${n > 1 ? " a " + mesCurto(m3[n-1]) : ""}). A última coluna é o que sobraria se mantivesses os hábitos desses meses, com o supermercado já na conta conjunta. Só tu vês este ecrã.</div>`;
-  const ln = (c, v, d, lab) => `<div class="row mpr"><div>${esc(lab || MP_NOME[c] || c)}<small>média ${eur(av(c))}</small></div><div class="rt"><input data-mp="${esc(c)}" inputmode="decimal" value="${Math.round(v)}" aria-label="Limite mensal de ${esc(c)}"><span class="u">€</span></div></div>`;
+  const ln = (c, v, d, lab) => `<div class="row mpr"><div>${esc(lab || MP_NOME[c] || c)}<small>média ${eur(av(c))}</small></div><div class="rt"><input data-mp="${esc(c)}" inputmode="decimal" value="${+Number(v).toFixed(2)}" aria-label="Limite mensal de ${esc(c)}"><span class="u">€</span></div></div>`;
   $("mpFix").innerHTML = `<div class="row" style="border-top:0"><div>Casa (conta conjunta)<small>definido no Plano da casa</small></div><div class="v">${eur(casa)}</div></div>` + MP_FIX.map(c => ln(c, lim(c, def(c)))).join("");
   $("mpEsc").innerHTML = MP_ESC.map((c,i) => ln(c, lim(c, def(c))).replace('class="row mpr"', 'class="row mpr"' + (i ? "" : ' style="border-top:0"'))).join("");
   $("mpImp").innerHTML = `<div class="row mpr" style="border-top:0"><div>Verba de imprevistos<small>roupa, saúde, avarias e afins · média ${eur(impMed)}</small></div><div class="rt"><input data-mp="__imp" inputmode="decimal" value="${Math.round(imp)}" aria-label="Verba mensal de imprevistos"><span class="u">€</span></div></div>
@@ -2192,7 +2192,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261225185517";
+const BUILD = "20261225190201";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
