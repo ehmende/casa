@@ -1119,16 +1119,17 @@ function meuAc(){
   const med3 = vals.slice(-3).reduce((a,o) => a + o.v, 0)/k3, gap = med3 - planP, tone = gap > 1 ? "bad" : "good";
   let ch = "";
   if (n >= 3){ const ult = vals[n-1].gap, ant = vals.slice(0, n-1).reduce((a,o) => a + o.gap, 0)/(n-1); ch = ult < ant - 10 ? '<span class="mpch good">▼ A aproximar-te do plano</span>' : ult > ant + 10 ? '<span class="mpch bad">▲ A afastar-te do plano</span>' : '<span class="mpch neu">● Estável</span>'; }
-  const mx = Math.max(med3, planP, 1);
-  $("mpAcTop").innerHTML = `<div class="mut" style="font-size:13px">Média dos últimos ${k3} ${k3 === 1 ? "mês" : "meses"}</div>
-    <div class="hero" style="color:var(--${tone})">${gap > 1 ? "+" : gap < -1 ? "−" : ""}${eur(Math.abs(gap))}</div>
-    <div class="delta"><span class="mut">${gap > 1 ? "acima do plano por mês" : gap < -1 ? "abaixo do plano por mês" : "no plano"}</span></div>
-    <div class="mpbar" aria-hidden="true"><i style="width:${med3/mx*100}%;background:var(--${tone === "bad" ? "bad" : "s1"})"></i><b style="left:calc(${planP/mx*100}% - 1px)"></b></div>
-    <div class="sub2" style="display:flex;justify-content:space-between;margin-top:6px"><span>gastas ${eur(med3)}</span><span>plano ${eur(planP)}</span></div>${ch ? `<div>${ch}</div>` : ""}`;
+  const en = soma(me.filter(r => !isSaida(r) && m3.includes(r.data.slice(0,7))))/k3, nome = NOMES_U[user.id], J = rows.filter(r => r.conta === "conjunta" && r.categoria === CONTRIB && r.loja === nome), h0 = shift(ag, -12), J12 = J.filter(r => r.data.slice(0,7) >= h0 && r.data.slice(0,7) < ag), m12 = soma(J12)/12;
+  const lin2 = (tit, casa, gas) => { const tot = casa + gas, sob = en - tot, esc = Math.max(en, tot, 1), w = v => (Math.max(0, v)/esc*100).toFixed(1) + "%";
+    return `<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;font-size:14px"><b>${tit}</b><span style="color:var(--${sob >= 0 ? "good" : "bad"});font-weight:650">${sob >= 0 ? "sobram " + eur(sob) : "faltam " + eur(-sob)}</span></div>
+      <div style="display:flex;height:16px;border-radius:8px;overflow:hidden;margin-top:6px;background:var(--gr)"><i style="width:${w(casa)};background:var(--s2)"></i><i style="width:${w(gas)};background:var(--s1)"></i>${sob >= 0 ? `<i style="width:${w(sob)};background:var(--good)"></i>` : ""}</div></div>`; };
+  $("mpAcTop").innerHTML = `<div class="mut" style="font-size:13px">Cada mês, do que entra (${eur(en)})</div>
+    ${lin2("O plano", plC, planP)}${lin2("Como tem sido", m12, med3)}
+    <div class="sub2" style="display:flex;gap:14px;margin-top:12px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--s2);margin-right:5px"></i>Casa</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--s1);margin-right:5px"></i>Os teus gastos</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--good);margin-right:5px"></i>Sobra</span></div>
+    <div class="sub2" style="margin-top:8px">Plano: ${eur(plC)} para a casa e ${eur(planP)} de gastos. Como tem sido: média de ${eur(m12)} enviados para a casa nos últimos 12 meses e ${eur(med3)} de gastos nos últimos ${k3} ${k3 === 1 ? "mês" : "meses"}.</div>${ch ? `<div>${ch}</div>` : ""}`;
   mpAcD = {g: vals.map(o => `${mesCurto(o.m)}: gastaste ${eur(o.v)}, plano ${eur(planP)} (${o.gap > 1 ? "+" : o.gap < -1 ? "−" : ""}${eur(Math.abs(o.gap))})`)};
   $("mpAcG").innerHTML = mpBarras(vals, planP, o => o.v > planP + 1 ? "var(--bad)" : "var(--s1)", "g") + `<div class="mpc" id="mpAcGc">${esc(mpAcD.g[n-1])}</div><div class="sub2">Vermelho: passaste o plano nesse mês. Toca numa barra para ver os valores.</div>`;
-  const nome = NOMES_U[user.id], J = rows.filter(r => r.conta === "conjunta" && r.categoria === CONTRIB && r.loja === nome), env = ms.map(m => ({lab:mpMes(m), v:soma(J.filter(r => r.data.slice(0,7) === m)), m}));
-  const h0 = shift(ag, -12), J12 = J.filter(r => r.data.slice(0,7) >= h0 && r.data.slice(0,7) < ag), m12 = soma(J12)/12;
+  const env = ms.map(m => ({lab:mpMes(m), v:soma(J.filter(r => r.data.slice(0,7) === m)), m}));
   mpAcD.c = env.map(o => `${mesCurto(o.m)}: enviaste ${eur(o.v)}, plano ${eur(plC)}`);
   $("mpAcC").innerHTML = mpBarras(env, plC, o => o.v >= plC ? "var(--good)" : "var(--s2)", "c") + `<div class="mpc" id="mpAcCc">${esc(mpAcD.c[n-1])}</div><div class="sub2">Média dos últimos 12 meses: <b style="color:var(--tx)">${eur(m12)}</b> por mês, contra ${eur(plC)} no plano. Os envios são em transferências pontuais.</div>`;
   const imp3 = Object.entries(c3).filter(([c]) => !listadas.includes(c)).reduce((a,[,v]) => a + v, 0)/k3;
@@ -2260,7 +2261,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261225192010";
+const BUILD = "20261225192427";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
