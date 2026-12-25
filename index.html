@@ -1053,7 +1053,7 @@ function mpGuarda(){
 function meuVista(){
   if (tab !== "meu" || !user) return;
   if (!mpCfg) mpCarregar(); if (!plCfg) plCarregar();
-  const me = rows.filter(r => r.conta === "pessoal" && r.dono === user.id && !neutro(r)), ag = hoje().slice(0,7), m3 = [...new Set(me.map(r => r.data.slice(0,7)))].filter(m => m < ag).sort().slice(-3), n = m3.length;
+  const me = rows.filter(r => r.conta === "pessoal" && r.dono === user.id && !neutro(r) && r.meio !== MEAL), ag = hoje().slice(0,7), m3 = [...new Set(me.map(r => r.data.slice(0,7)))].filter(m => m < ag).sort().slice(-3), n = m3.length;
   if (!n){ ["mpFix","mpEsc","mpImp"].forEach(i => $(i).innerHTML = ""); $("mpTop").innerHTML = '<div class="empty">Ainda não há meses completos na tua conta pessoal.</div>'; return; }
   const sm = new Set(m3), dm = me.filter(r => sm.has(r.data.slice(0,7))), sai = dm.filter(isSaida), cat = por(sai,"categoria"), av = c => (cat[c]||0)/n, en = soma(dm.filter(r => !isSaida(r)))/n;
   const lim = (c, d) => mp.lim[c] != null ? Number(mp.lim[c]) : d, def = c => c === "Supermercado" ? 0 : Math.round(av(c));
@@ -1064,7 +1064,7 @@ function meuVista(){
     <div class="hero" style="color:var(--${tone})">${eurS(sobra)}</div>
     <div class="delta"><span class="mut">${eur(sobra*12)} por ano com os limites que definiste em baixo</span></div>
     <div class="stats"><div><b>${eur(en)}</b><span>entra</span></div><div><b>${eur(gastos)}</b><span>planeado</span></div><div><b>${eurS(hoje3)}</b><span>como há ${n} ${n === 1 ? "mês" : "meses"}</span></div></div>
-    <div class="sub2" style="margin-top:10px">O que entra é a média de ${n} ${n === 1 ? "mês" : "meses"} (${mesCurto(m3[0])}${n > 1 ? " a " + mesCurto(m3[n-1]) : ""}). A última coluna é o que sobraria se mantivesses os hábitos desses meses, com o supermercado já na conta conjunta. Só tu vês este ecrã.</div>`;
+    <div class="sub2" style="margin-top:10px">O que entra é a média de ${n} ${n === 1 ? "mês" : "meses"} (${mesCurto(m3[0])}${n > 1 ? " a " + mesCurto(m3[n-1]) : ""}). A última coluna é o que sobraria se mantivesses os hábitos desses meses, com o supermercado já na conta conjunta. Gastos pagos com o cartão refeição ficam de fora, porque saem do dinheiro do cartão e não do teu salário. Só tu vês este ecrã.</div>`;
   const ln = (c, v, d, lab) => `<div class="row mpr"><div>${esc(lab || MP_NOME[c] || c)}<small>média ${eur(av(c))}</small></div><div class="rt"><input data-mp="${esc(c)}" inputmode="decimal" value="${+Number(v).toFixed(2)}" aria-label="Limite mensal de ${esc(c)}"><span class="u">€</span></div></div>`;
   $("mpFix").innerHTML = `<div class="row" style="border-top:0"><div>Casa (conta conjunta)<small>definido no Plano da casa</small></div><div class="v">${eur(casa)}</div></div>` + MP_FIX.map(c => ln(c, lim(c, def(c)))).join("");
   $("mpEsc").innerHTML = MP_ESC.map((c,i) => ln(c, lim(c, def(c))).replace('class="row mpr"', 'class="row mpr"' + (i ? "" : ' style="border-top:0"'))).join("");
@@ -2192,7 +2192,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261225190201";
+const BUILD = "20261225191233";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
