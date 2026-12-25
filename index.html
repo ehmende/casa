@@ -195,6 +195,12 @@ section:not([hidden]){animation:fi .22s ease-out}
 .plstep span{font-size:24px;font-weight:700}
 .plsug{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}
 .plsug button{border:0;background:none;color:var(--sx);font-weight:650;font-size:14px;white-space:nowrap}
+.mpc{margin-top:8px;font-size:14px;color:var(--mut);min-height:20px}
+.mpch{display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:650;margin-top:8px}
+.mpch.good{background:#e3f3e6;color:var(--good)}.mpch.bad{background:#fbe5e5;color:#b32a2b}.mpch.neu{background:var(--gr);color:var(--mut)}
+.mpbar{position:relative;height:10px;border-radius:5px;background:var(--gr);margin-top:6px}
+.mpbar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.mpbar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--tx);border-radius:1px}
 .mpr{align-items:center}
 .mpr input{width:84px;text-align:right;font-size:16px;font-weight:650;border:0;border-bottom:2px solid var(--gr);background:none;color:var(--tx);padding:4px 0;border-radius:0}
 .mpr .u{font-weight:650;margin-left:4px}
@@ -394,13 +400,25 @@ section:not([hidden]){animation:fi .22s ease-out}
   </section>
 
   <section id="t-meu" hidden>
-    <div class="panel" id="mpTop"></div>
-    <h2>Todos os meses</h2>
-    <div class="panel" id="mpFix"></div>
-    <h2>Escolhas</h2>
-    <div class="panel" id="mpEsc"></div>
-    <h2>Imprevistos</h2>
-    <div class="panel" id="mpImp"></div>
+    <div class="seg" id="mpSeg"><button data-mv="ac">Acompanhar</button><button data-mv="re">Regras</button></div>
+    <div id="mpAcBox">
+      <div class="panel" id="mpAcTop"></div>
+      <h2>Gastos pessoais por mês</h2>
+      <div class="panel" id="mpAcG"></div>
+      <h2>O que mandei para a casa</h2>
+      <div class="panel" id="mpAcC"></div>
+      <h2>Onde fujo ao plano</h2>
+      <div class="panel" id="mpAcR"></div>
+    </div>
+    <div id="mpReBox">
+      <div class="panel" id="mpTop"></div>
+      <h2>Todos os meses</h2>
+      <div class="panel" id="mpFix"></div>
+      <h2>Escolhas</h2>
+      <div class="panel" id="mpEsc"></div>
+      <h2>Imprevistos</h2>
+      <div class="panel" id="mpImp"></div>
+    </div>
   </section>
 
   <section id="t-ativos" hidden>
@@ -1050,8 +1068,16 @@ function mpGuarda(){
   clearTimeout(mpTim);
   mpTim = setTimeout(async () => { try { await sb.from("plano_pessoal").upsert({dono:user.id, dados:mp, atualizado:new Date().toISOString()}); } catch(e){} }, 600);
 }
+let mpV = store.get("casa.mpV") === "re" ? "re" : "ac";
 function meuVista(){
   if (tab !== "meu" || !user) return;
+  [...$("mpSeg").children].forEach(b => b.classList.toggle("on", b.dataset.mv === mpV));
+  $("mpAcBox").hidden = mpV !== "ac"; $("mpReBox").hidden = mpV !== "re";
+  if (!mpCfg) mpCarregar(); if (!plCfg) plCarregar();
+  mpV === "ac" ? meuAc() : meuRegras();
+}
+$("mpSeg").onclick = e => { const b = e.target.closest("[data-mv]"); if (!b) return; mpV = b.dataset.mv; store.set("casa.mpV", mpV); meuVista(); };
+function meuRegras(){
   if (!mpCfg) mpCarregar(); if (!plCfg) plCarregar();
   const me = rows.filter(r => r.conta === "pessoal" && r.dono === user.id && !neutro(r) && r.meio !== MEAL), ag = hoje().slice(0,7), m3 = [...new Set(me.map(r => r.data.slice(0,7)))].filter(m => m < ag).sort().slice(-3), n = m3.length;
   if (!n){ ["mpFix","mpEsc","mpImp"].forEach(i => $(i).innerHTML = ""); $("mpTop").innerHTML = '<div class="empty">Ainda não há meses completos na tua conta pessoal.</div>'; return; }
@@ -1071,6 +1097,48 @@ function meuVista(){
   $("mpImp").innerHTML = `<div class="row mpr" style="border-top:0"><div>Verba de imprevistos<small>roupa, saúde, avarias e afins · média ${eur(impMed)}</small></div><div class="rt"><input data-mp="__imp" inputmode="decimal" value="${Math.round(imp)}" aria-label="Verba mensal de imprevistos"><span class="u">€</span></div></div>
     <div class="sub2" style="margin-top:8px">O que não gastares desta verba conta como poupança.${outros.length ? ` Nos últimos ${n} ${n === 1 ? "mês" : "meses"}: ${outros.slice(0,3).map(([c,v]) => esc(c) + " " + eur(v/n)).join(", ")}.` : ""}</div>`;
 }
+
+const mpMes = m => new Date(+m.slice(0,4), +m.slice(5,7)-1, 1).toLocaleDateString("pt-PT",{month:"short"}).replace(".","");
+function mpBarras(vals, linha, cor, id){
+  const W = 320, H = 150, T = 18, B = 22, n = vals.length, mx = Math.max(linha || 0, ...vals.map(v => v.v), 1) * 1.15, bw = Math.min(40, (W - 20) / n - 10), gap = (W - n*bw) / (n + 1), y = v => T + (H - T - B) * (1 - v/mx);
+  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico mensal" style="width:100%;display:block">`;
+  vals.forEach((o,i) => { const x = gap + i*(bw + gap), yy = y(o.v), c = cor(o);
+    g += `<rect data-mb="${id}:${i}" x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2, H - B - yy).toFixed(1)}" rx="5" fill="${c}"/><rect data-mb="${id}:${i}" x="${(x-gap/2).toFixed(1)}" y="0" width="${(bw+gap).toFixed(1)}" height="${H}" fill="transparent"/>`
+      + `<text x="${(x+bw/2).toFixed(1)}" y="${(yy-4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--tx)">${Math.round(o.v)}</text><text x="${(x+bw/2).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mut)">${o.lab}</text>`; });
+  if (linha != null){ const yl = y(linha); g += `<line x1="0" x2="${W}" y1="${yl.toFixed(1)}" y2="${yl.toFixed(1)}" stroke="var(--tx)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W-2}" y="${(yl-4).toFixed(1)}" text-anchor="end" font-size="11" font-weight="650" fill="var(--tx)" stroke="var(--sf)" stroke-width="3" paint-order="stroke">plano ${Math.round(linha)}</text>`; }
+  return g + "</svg>";
+}
+let mpAcD = null;
+function meuAc(){
+  const me = rows.filter(r => r.conta === "pessoal" && r.dono === user.id && !neutro(r) && r.meio !== MEAL), ag = hoje().slice(0,7), ms = [...new Set(me.map(r => r.data.slice(0,7)))].filter(m => m < ag).sort().slice(-6), n = ms.length;
+  if (!n){ ["mpAcTop","mpAcG","mpAcC","mpAcR"].forEach(i => $(i).innerHTML = i === "mpAcTop" ? '<div class="empty">Ainda não há meses completos na tua conta pessoal.</div>' : ""); return; }
+  const m3 = ms.slice(-3), k3 = m3.length, sai = me.filter(isSaida), s3 = sai.filter(r => m3.includes(r.data.slice(0,7))), c3 = por(s3,"categoria"), av = c => (c3[c]||0)/k3;
+  const lim = c => mp.lim[c] != null ? Number(mp.lim[c]) : (c === "Supermercado" ? 0 : Math.round(av(c))), listadas = [...MP_FIX, ...MP_ESC];
+  const planP = [...MP_FIX, ...MP_ESC].reduce((a,c) => a + lim(c), 0) + Number(mp.imp);
+  const real = m => soma(sai.filter(r => r.data.slice(0,7) === m)), vals = ms.map(m => ({lab:mpMes(m), v:real(m), m, gap:real(m) - planP}));
+  const med3 = vals.slice(-3).reduce((a,o) => a + o.v, 0)/k3, gap = med3 - planP, tone = gap > 1 ? "bad" : "good";
+  let ch = "";
+  if (n >= 3){ const ult = vals[n-1].gap, ant = vals.slice(0, n-1).reduce((a,o) => a + o.gap, 0)/(n-1); ch = ult < ant - 10 ? '<span class="mpch good">▼ A aproximar-te do plano</span>' : ult > ant + 10 ? '<span class="mpch bad">▲ A afastar-te do plano</span>' : '<span class="mpch neu">● Estável</span>'; }
+  const mx = Math.max(med3, planP, 1);
+  $("mpAcTop").innerHTML = `<div class="mut" style="font-size:13px">Média dos últimos ${k3} ${k3 === 1 ? "mês" : "meses"}</div>
+    <div class="hero" style="color:var(--${tone})">${gap > 1 ? "+" : gap < -1 ? "−" : ""}${eur(Math.abs(gap))}</div>
+    <div class="delta"><span class="mut">${gap > 1 ? "acima do plano por mês" : gap < -1 ? "abaixo do plano por mês" : "no plano"}</span></div>
+    <div class="mpbar" aria-hidden="true"><i style="width:${med3/mx*100}%;background:var(--${tone === "bad" ? "bad" : "s1"})"></i><b style="left:calc(${planP/mx*100}% - 1px)"></b></div>
+    <div class="sub2" style="display:flex;justify-content:space-between;margin-top:6px"><span>gastas ${eur(med3)}</span><span>plano ${eur(planP)}</span></div>${ch ? `<div>${ch}</div>` : ""}`;
+  mpAcD = {g: vals.map(o => `${mesCurto(o.m)}: gastaste ${eur(o.v)}, plano ${eur(planP)} (${o.gap > 1 ? "+" : o.gap < -1 ? "−" : ""}${eur(Math.abs(o.gap))})`)};
+  $("mpAcG").innerHTML = mpBarras(vals, planP, o => o.v > planP + 1 ? "var(--bad)" : "var(--s1)", "g") + `<div class="mpc" id="mpAcGc">${esc(mpAcD.g[n-1])}</div><div class="sub2">Vermelho: passaste o plano nesse mês. Toca numa barra para ver os valores.</div>`;
+  const nome = NOMES_U[user.id], J = rows.filter(r => r.conta === "conjunta" && r.categoria === CONTRIB && r.loja === nome), env = ms.map(m => ({lab:mpMes(m), v:soma(J.filter(r => r.data.slice(0,7) === m)), m}));
+  const h0 = shift(ag, -12), J12 = J.filter(r => r.data.slice(0,7) >= h0 && r.data.slice(0,7) < ag), m12 = soma(J12)/12;
+  mpAcD.c = env.map(o => `${mesCurto(o.m)}: enviaste ${eur(o.v)}, plano ${eur(plC)}`);
+  $("mpAcC").innerHTML = mpBarras(env, plC, o => o.v >= plC ? "var(--good)" : "var(--s2)", "c") + `<div class="mpc" id="mpAcCc">${esc(mpAcD.c[n-1])}</div><div class="sub2">Média dos últimos 12 meses: <b style="color:var(--tx)">${eur(m12)}</b> por mês, contra ${eur(plC)} no plano. Os envios são em transferências pontuais.</div>`;
+  const imp3 = Object.entries(c3).filter(([c]) => !listadas.includes(c)).reduce((a,[,v]) => a + v, 0)/k3;
+  const ln = [...listadas.map(c => ({c, nome: MP_NOME[c] ? (c === "Supermercado" ? "Supermercado" : MP_NOME[c]) : c, r:av(c), p:lim(c)})), {c:"__imp", nome:"Imprevistos", r:imp3, p:Number(mp.imp)}].filter(x => x.r > 0.5 || x.p > 0.5).sort((a,b) => (b.r - b.p) - (a.r - a.p)), top = Math.max(...ln.map(x => Math.max(x.r, x.p)), 1);
+  const lin = (x,i) => { const d = x.r - x.p, over = d > 1; return `<div${i ? ' style="margin-top:14px"' : ""}><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px"><span>${esc(x.nome)}</span><b style="color:${over ? "var(--bad)" : "var(--mut)"};font-weight:650">${over ? "+" + eur(d) : d < -1 ? "−" + eur(-d) : "no plano"}</b></div><div class="mpbar"><i style="width:${x.r/top*100}%;background:var(--${over ? "bad" : "s1"})"></i><b style="left:calc(${x.p/top*100}% - 1px)"></b></div></div>`; };
+  const fora = ln.filter(x => x.r - x.p > 1), dentro = ln.filter(x => x.r - x.p <= 1);
+  $("mpAcR").innerHTML = (fora.length ? fora.map(lin).join("") : '<div class="empty" style="padding:6px 0">Estás dentro do plano em tudo.</div>') + (dentro.length ? `<details class="mais" style="margin-top:14px"><summary style="padding-left:0">Dentro do plano (${dentro.length})</summary><div style="margin-top:8px">${dentro.map(lin).join("")}</div></details>` : "") + `<div class="sub2" style="margin-top:12px">A barra é o que gastas em média; o traço preto é o teu limite. Só conta o dinheiro da conta, não o cartão refeição.</div>`;
+}
+$("t-meu").addEventListener("click", e => { const b = e.target.closest("[data-mb]"); if (!b || !mpAcD) return; const [k,i] = b.dataset.mb.split(":"), el = $(k === "g" ? "mpAcGc" : "mpAcCc"); if (el) el.textContent = (mpAcD[k] || [])[+i] || ""; });
+
 $("t-meu").addEventListener("change", e => {
   const k = e.target.dataset && e.target.dataset.mp; if (!k) return;
   const v = Math.max(0, Number(String(e.target.value).replace(",", ".")) || 0);
@@ -2192,7 +2260,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261225191233";
+const BUILD = "20261225192010";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
