@@ -189,6 +189,13 @@ section:not([hidden]){animation:fi .22s ease-out}
 .hcard{display:block;width:100%;text-align:left;background:var(--sf);border:1px solid var(--ring);border-radius:14px;padding:14px 16px;margin-top:10px;box-shadow:0 1px 2px rgba(16,24,40,.05)}.hcard b{display:block;font-size:13px;color:var(--mut);font-weight:600}.hcard .hres{display:block;font-size:20px;font-weight:700;margin-top:2px}.hcard small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 0 10px;padding:2px 0 4px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
+.plstep{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0 14px}
+.plstep button{width:44px;height:44px;border-radius:50%;border:1px solid var(--ring);background:var(--sf);font-size:22px;color:var(--tx)}
+.plstep input{width:120px;text-align:center;font-size:30px;font-weight:700;border:0;border-bottom:2px solid var(--gr);background:none;color:var(--tx);padding:2px 0;border-radius:0}
+.plstep span{font-size:24px;font-weight:700}
+.plsug{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}
+.plsug button{border:0;background:none;color:var(--sx);font-weight:650;font-size:14px;white-space:nowrap}
+.plbtn{width:100%;margin-top:12px;border:1px solid var(--ring);background:var(--sf);color:var(--sx);border-radius:10px;padding:11px;font-weight:650;font-size:15px}
 .insMais{display:block;width:100%;border:0;background:none;color:var(--sx);font-size:14px;font-weight:600;padding:10px 0 2px;text-align:center}
 .in[hidden]{display:none}
 #areaChips{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}
@@ -372,6 +379,16 @@ section:not([hidden]){animation:fi .22s ease-out}
     <div class="panel" id="csVia"></div>
     <h2>Quem paga o quê</h2>
     <div class="panel" id="csPay"></div>
+  </section>
+
+  <section id="t-plano" hidden>
+    <div class="panel" id="plTop"></div>
+    <h2>E se gastarmos menos?</h2>
+    <div class="panel" id="plCut"></div>
+    <h2>Reserva de segurança</h2>
+    <div class="panel" id="plRes"></div>
+    <h2>A tua parte</h2>
+    <div class="panel" id="plMine"></div>
   </section>
 
   <section id="t-ativos" hidden>
@@ -609,12 +626,12 @@ window.addEventListener("error", function(e){ try{ var d=document.getElementById
 const sb = supabase.createClient("https://ehdeegnryolkfzpqymdh.supabase.co","sb_publishable_eQo1sn3lg9666qEmTQ41Ag_QQhmi_9x");
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,"0");
-const PERS = ["salario","cartao","ativos"], CONJ = ["compras","metas","casal","contas"], CAS = ["hoje","lista","tarefas","tratar","datas"];
-const SEC = ["ativos","cartao","salario","casal","contas","hoje","lista","tarefas","tratar","datas"];
+const PERS = ["salario","cartao","ativos"], CONJ = ["compras","metas","casal","plano","contas"], CAS = ["hoje","lista","tarefas","tratar","datas"];
+const SEC = ["ativos","cartao","salario","casal","plano","contas","hoje","lista","tarefas","tratar","datas"];
 const areaOf = t => CAS.includes(t) ? "cas" : "din";
 let subUlt = {din:"resumo", cas:"hoje"};
-const dinLista = () => space === "pessoal" ? ["resumo","gasolina","salario"].concat(user && user.id === "0e37b085-4016-4046-bdc6-e5a56cf832c7" ? ["cartao","ativos"] : []) : ["resumo","contas","compras","gasolina","metas","casal"];
-const NOME_SEC = {resumo:"Resumo", compras:"Supermercado", gasolina:"Gasolina", metas:"Metas", casal:"Casal", contas:"Contas da casa", rel:"Relatório", salario:"Salário", cartao:"Cartão refeição", ativos:"Ativos", hoje:"Hoje", lista:"Lista", tarefas:"Tarefas", tratar:"Por tratar", datas:"Datas"};
+const dinLista = () => space === "pessoal" ? ["resumo","gasolina","salario"].concat(user && user.id === "0e37b085-4016-4046-bdc6-e5a56cf832c7" ? ["cartao","ativos"] : []) : ["resumo","contas","compras","gasolina","metas","casal","plano"];
+const NOME_SEC = {resumo:"Resumo", compras:"Supermercado", gasolina:"Gasolina", metas:"Metas", casal:"Casal", plano:"Plano", contas:"Contas da casa", rel:"Relatório", salario:"Salário", cartao:"Cartão refeição", ativos:"Ativos", hoje:"Hoje", lista:"Lista", tarefas:"Tarefas", tratar:"Por tratar", datas:"Datas"};
 const eur = n => Number(n).toLocaleString("pt-PT",{style:"currency",currency:"EUR",useGrouping:"always"});
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num = r => Number(r.valor);
@@ -934,6 +951,88 @@ function casalVista(){
 $("csVia").onclick = e => { const b = e.target.closest("[data-via]"); if (!b) return; space = "conjunta"; store.set("casa.conta", space); abreCat("Viagens"); catLoja = b.dataset.via; render(); };
 $("csSeg").onclick = e => { const b = e.target.closest("[data-cp]"); if (!b) return; csP = b.dataset.cp; store.set("casa.csP", csP); casalVista(); };
 
+
+/* ---------- plano ---------- */
+let plC = Number(store.get("plano.c")) || 1000, plCut = 0, plTim = 0, plCfg = false;
+async function plCarregar(){
+  plCfg = true;
+  try { const {data} = await sb.from("casa_config").select("v").eq("k","plano.contrib").maybeSingle(); if (data && Number(data.v) > 0 && Number(data.v) !== plC){ plC = Number(data.v); store.set("plano.c", plC); if (tab === "plano") planoVista(); } } catch(e){}
+}
+function plGuarda(){
+  store.set("plano.c", plC); clearTimeout(plTim);
+  plTim = setTimeout(async () => { try { await sb.from("casa_config").upsert({k:"plano.contrib", v:String(plC)}); } catch(e){} }, 700);
+}
+function custoCasa(){
+  const old = csP; csP = "novo";
+  try {
+    const all = rows.filter(r => r.conta === "conjunta" && !neutro(r)), ms = mesesCasal(all), n = ms.length; if (!n) return null;
+    const set = new Set(ms), inP = r => set.has(r.data.slice(0,7));
+    const sai = all.filter(r => isSaida(r) && inP(r)), ap = soma(all.filter(r => !isSaida(r) && r.categoria === APOIO && inP(r)));
+    const cat = por(sai,"categoria"), rendaT = cat["Renda"]||0, casaT = cat["Casa"]||0;
+    let rendaM = rendaT/n, extra = 0;
+    const f = {}; sai.filter(r => r.categoria === "Renda").forEach(r => { const v = num(r); f[v] = (f[v]||0) + 1; });
+    const best = Object.entries(f).sort((x,y) => y[1]-x[1] || x[0]-y[0])[0];
+    if (best){ rendaM = Number(best[0]); extra = Math.max(0, rendaT - rendaM*n); }
+    const media = (soma(sai) - extra - casaT - ap)/n, cm = {...cat}; delete cm["Casa"]; delete cm["Renda"];
+    const mensal = Object.fromEntries(Object.entries(cm).map(([k,v]) => [k, v/n])), fixas = mensal["Contas fixas"]||0;
+    return {n, ms, media, rendaM, mensal, fixas, resto: media - rendaM - fixas + ap/n};
+  } finally { csP = old; }
+}
+const eurS = v => (v < 0 ? "−" : "") + eur(Math.abs(v));
+function planoVista(){
+  if (tab !== "plano") return;
+  if (!plCfg) plCarregar();
+  const K = custoCasa();
+  if (!K){ ["plTop","plCut","plRes"].forEach(i => $(i).innerHTML = '<div class="empty">Ainda não há dados da conta conjunta para planear.</div>'); $("plMine").innerHTML = ""; return; }
+  const poup = K.resto * plCut/100, custo = K.media - poup, entra = plC*2, sobra = entra - custo, sug = Math.ceil(K.media*1.1/2/10)*10;
+  const tone = sobra >= 0 ? "good" : "bad";
+  const h0 = shift(hoje().slice(0,7), -12), h1 = hoje().slice(0,7), CT = rows.filter(r => r.conta === "conjunta" && r.categoria === CONTRIB && r.data.slice(0,7) >= h0 && r.data.slice(0,7) < h1);
+  const hist12 = CT.length ? {g: soma(CT.filter(r => r.loja === "Guilherme"))/12, m: soma(CT.filter(r => r.loja === "Margarida"))/12} : null;
+  $("plTop").innerHTML = `<div class="mut" style="font-size:13px;text-align:center">Cada um envia por mês</div>
+    <div class="plstep"><button data-pl="-50" aria-label="Menos 50 euros">−</button><input id="plIn" inputmode="numeric" value="${plC}" aria-label="Valor mensal de cada um"><span>€</span><button data-pl="50" aria-label="Mais 50 euros">+</button></div>
+    <div class="mut" style="font-size:13px">${sobra >= 0 ? "Sobra por mês" : "Falta por mês"}</div>
+    <div class="hero ${tone}" style="color:var(--${tone === "good" ? "good" : "bad"})">${eurS(sobra)}</div>
+    <div class="delta"><span class="mut">${sobra >= 0 ? `${eur(sobra*12)} por ano para metas e imprevistos` : "Com este valor a conta esvazia aos poucos"}</span></div>
+    <div class="stats"><div><b>${eur(entra)}</b><span>entra</span></div><div><b>${eur(custo)}</b><span>custo normal</span></div><div><b>${eurS(sobra*12)}</b><span>por ano</span></div></div>
+    <div class="plsug"><span>Para cobrir o custo normal com 10 % de folga, cada um envia cerca de <b>${eur(sug)}</b>.</span>${sug !== plC ? `<button data-pl="=${sug}">Usar</button>` : ""}</div>
+    ${hist12 ? `<div class="sub2" style="margin-top:10px">Na prática, nos últimos 12 meses enviaram em média ${eur(hist12.g)} (Guilherme) e ${eur(hist12.m)} (Margarida) por mês, em transferências pontuais.</div>` : ""}
+    <div class="sub2" style="margin-top:10px">Custo normal calculado com ${K.n} ${K.n === 1 ? "mês" : "meses"} da casa nova, sem gastos pontuais. Quanto mais meses, mais fiável.</div>`;
+  const vars = Object.entries(K.mensal).filter(([k]) => k !== "Contas fixas").sort((a,b) => b[1]-a[1]).slice(0,5), om = {}; orcs.filter(o => o.conta === "conjunta").forEach(o => om[o.categoria] = Number(o.valor));
+  $("plCut").innerHTML = `<div class="seg">${[0,5,10,15,20].map(x => `<button data-pc="${x}"${x === plCut ? ' class="on"' : ""}>${x ? "−" + x + " %" : "Como está"}</button>`).join("")}</div>
+    <div class="mut" style="font-size:14px;margin-bottom:6px">${plCut ? `Cortando ${plCut} % nas despesas variáveis poupam <b style="color:var(--tx)">${eur(poup)}</b> por mês, ${eur(poup*12)} por ano.` : `As despesas variáveis são ${eur(K.resto)} por mês. Escolhe um corte para ver o efeito.`}</div>`
+    + vars.map(([k,v]) => `<div class="row"><div>${esc(k)}<small>${om[k] ? `orçamento ${eur(om[k])}` : "sem orçamento"} · ${pct(v, K.resto)} % das variáveis</small></div><div class="v">${eur(v*(1-plCut/100))}</div></div>`).join("");
+  const sl = saldos.filter(x => x.conta === "conjunta").sort((a,b) => a.data.localeCompare(b.data)), sd = sl.length ? Number(sl[sl.length-1].saldo) : null;
+  if (sd == null){ $("plRes").innerHTML = '<div class="empty">Falta o saldo da conta conjunta.</div>'; }
+  else {
+    const alvo = K.media*3, falta = Math.max(0, alvo - sd), mes = sobra > 0 ? Math.ceil(falta/sobra) : null, tem = objs.some(o => o.conta === "conjunta" && /reserva/i.test(o.nome));
+    $("plRes").innerHTML = `<div class="hero" style="font-size:34px">${(sd/K.media).toLocaleString("pt-PT",{maximumFractionDigits:1})} meses</div>
+      <div class="delta"><span class="mut">de custo normal cobertos pelo saldo de ${eur(sd)}</span></div>
+      <div class="sub2" style="margin-top:10px">${falta <= 0 ? "Já têm a reserva de 3 meses." : `Uma reserva de 3 meses são ${eur(alvo)}. Faltam ${eur(falta)}${mes ? `, o que com ${eur(sobra)} de sobra por mês dá cerca de ${mes} ${mes === 1 ? "mês" : "meses"}` : ""}.`}</div>`
+      + (falta > 0 && !tem ? `<button class="plbtn" id="plMeta">Criar a meta "Reserva da casa"</button>` : "");
+    csRes = {alvo, mes, sd};
+  }
+  const me = user ? rows.filter(r => r.conta === "pessoal" && r.dono === user.id && !neutro(r)) : [], ag = hoje().slice(0,7), m3 = [...new Set(me.map(r => r.data.slice(0,7)))].filter(m => m < ag).sort().slice(-3);
+  if (!m3.length){ $("plMine").innerHTML = '<div class="empty">Ainda não há meses completos na tua conta pessoal.</div>'; return; }
+  const sm = new Set(m3), dm = me.filter(r => sm.has(r.data.slice(0,7))), en = soma(dm.filter(r => !isSaida(r)))/m3.length, sa = soma(dm.filter(isSaida))/m3.length, livre = en - sa - plC;
+  $("plMine").innerHTML = `<div class="mut" style="font-size:13px">Depois de enviares ${eur(plC)} para a casa, ficam para ti por mês</div>
+    <div class="hero" style="font-size:34px;color:var(--${livre >= 0 ? "good" : "bad"})">${eurS(livre)}</div>
+    <div class="stats"><div><b>${eur(en)}</b><span>entra</span></div><div><b>${eur(sa)}</b><span>gastas</span></div><div><b>${eur(plC)}</b><span>para a casa</span></div></div>
+    <div class="sub2" style="margin-top:10px">Média de ${m3.length} ${m3.length === 1 ? "mês" : "meses"} da tua conta pessoal (${mesCurto(m3[0])}${m3.length > 1 ? " a " + mesCurto(m3[m3.length-1]) : ""}). Só tu vês este bloco.</div>`;
+}
+let csRes = null;
+$("t-plano").addEventListener("click", async e => {
+  const b = e.target.closest("[data-pl]"), c = e.target.closest("[data-pc]");
+  if (b){ const v = b.dataset.pl; plC = Math.max(0, v[0] === "=" ? Number(v.slice(1)) : plC + Number(v)); plGuarda(); planoVista(); return; }
+  if (c){ plCut = Number(c.dataset.pc); planoVista(); return; }
+  if (e.target.id === "plMeta" && csRes){
+    const d = new Date(); d.setMonth(d.getMonth() + Math.min(36, Math.max(6, csRes.mes || 12)));
+    const {error} = await sb.from("objetivos").insert({nome:"Reserva da casa", valor_alvo:Math.round(csRes.alvo), data_alvo:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`, guardado:Math.max(0, Math.round(csRes.sd)), conta:"conjunta"});
+    if (error){ alert("Não foi possível criar a meta: " + error.message); return; }
+    e.target.remove();
+  }
+});
+$("t-plano").addEventListener("change", e => { if (e.target.id !== "plIn") return; plC = Math.max(0, Math.round(Number(String(e.target.value).replace(",", ".")) || 0)); plGuarda(); planoVista(); });
+
 /* ---------- alertas de orçamento ---------- */
 function alertas(all,orcMap){
   const el = $("alertas"); if (tab !== "resumo"){ return; }
@@ -999,10 +1098,10 @@ let capBusy = false, capT = 0;
 new MutationObserver(() => { if (capBusy) return; clearTimeout(capT); capT = setTimeout(() => { capBusy = true; try { capIns(); } finally { setTimeout(() => { capBusy = false; }, 0); } }, 60); }).observe(document.querySelector("main"), {childList:true, subtree:true});
 function render(){
   if (tab === "metas" && semMetas()){ setTab("resumo"); return; }
-  const ini = user && user.email ? user.email[0].toUpperCase() : "P", noAt = tab === "ativos", ct = tab === "cartao", sa = tab === "salario", ca = tab === "casal", co = tab === "contas";
+  const ini = user && user.email ? user.email[0].toUpperCase() : "P", noAt = tab === "ativos", ct = tab === "cartao", sa = tab === "salario", ca = tab === "casal" || tab === "plano", co = tab === "contas";
   document.documentElement.dataset.space = noAt || ct || sa ? "pessoal" : ca || co ? "conjunta" : space;
-  $("chipNome").textContent = tab === "rel" ? "Relatório do mês" : noAt ? "Ativos" : ct ? "Cartão refeição" : sa ? "Salário" : tab === "gasolina" ? "Gasolina e gasóleo" : ca ? "Casal" : co ? "Contas da casa" : tab === "cat" ? (catSel || lojaSel) : space === "conjunta" ? "Conta conjunta" : "Conta pessoal";
-  $("chipSub").textContent = noAt || ct || sa ? "Só tu vês" : ca ? "Conta conjunta, partilhada com a Margarida" : co ? "Renda, luz, gás, água e internet" : tab === "cat" ? (space === "conjunta" ? "Conta conjunta" : "Conta pessoal") : space === "conjunta" ? "Partilhada com a Margarida" : "Só tu vês";
+  $("chipNome").textContent = tab === "rel" ? "Relatório do mês" : noAt ? "Ativos" : ct ? "Cartão refeição" : sa ? "Salário" : tab === "gasolina" ? "Gasolina e gasóleo" : tab === "plano" ? "Plano mensal" : ca ? "Casal" : co ? "Contas da casa" : tab === "cat" ? (catSel || lojaSel) : space === "conjunta" ? "Conta conjunta" : "Conta pessoal";
+  $("chipSub").textContent = noAt || ct || sa ? "Só tu vês" : tab === "plano" ? "Quanto enviar e quanto sobra" : ca ? "Conta conjunta, partilhada com a Margarida" : co ? "Renda, luz, gás, água e internet" : tab === "cat" ? (space === "conjunta" ? "Conta conjunta" : "Conta pessoal") : space === "conjunta" ? "Partilhada com a Margarida" : "Só tu vês";
   { const kA = ca || co ? "conjunta" : noAt || ct || sa || space !== "conjunta" ? "pessoal" : "conjunta"; setAv($("chipAv"), kA, kA === "pessoal" ? ini : "C"); }
   $("mesRow").hidden = noAt || sa || ca || co || tab === "gasolina" || tab === "cat" || (tab === "resumo" && per !== "mes"); $("fab").hidden = !["resumo","compras"].includes(tab) || CAS.includes(tab);
   if (CAS.includes(tab)){ $("chipNome").textContent = {hoje:"Casa", lista:"Lista de compras", tarefas:"Tarefas da casa", datas:"Datas importantes"}[tab]; $("chipSub").textContent = "Partilhada com a Margarida"; setAv($("chipAv"), "conjunta", "C"); document.documentElement.dataset.space = "conjunta"; $("mesRow").hidden = true; $("fab").hidden = true; }
@@ -1018,7 +1117,7 @@ function render(){
   const prev = allSai.filter(r => r.data.startsWith(shift(ym,-1)));
   const prevCmp = isNow ? prev.filter(r => Number(r.data.slice(8)) <= dn) : prev;
   const orcMap = {}; if (!semMetas()) orcs.filter(o => o.conta === space).forEach(o => orcMap[o.categoria] = Number(o.valor));
-  if (per === "mes") resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap); else resumoP(all); resumoVis(all,orcMap); extraResumo(all); saldoCard(); listaVista(); casaVista(); lembCard(); alertas(all,orcMap); relatorio(all,orcMap); casalVista(); compras(sai,allSai); contribBox(raw); metas(sai,all,orcMap); movimentos(raw.filter(r => r.data.startsWith(ym) && r.categoria !== SUBS)); catVista(all,orcMap); cartaoVista(); contasVista(); gasVista(); salarioVista(); ativosVista(); pendentes();
+  if (per === "mes") resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap); else resumoP(all); resumoVis(all,orcMap); extraResumo(all); saldoCard(); listaVista(); casaVista(); lembCard(); alertas(all,orcMap); relatorio(all,orcMap); casalVista(); planoVista(); compras(sai,allSai); contribBox(raw); metas(sai,all,orcMap); movimentos(raw.filter(r => r.data.startsWith(ym) && r.categoria !== SUBS)); catVista(all,orcMap); cartaoVista(); contasVista(); gasVista(); salarioVista(); ativosVista(); pendentes();
 }
 function resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap){
   const tot = soma(sai), tp = soma(prevCmp);
@@ -1957,7 +2056,7 @@ function setTab(t, daVolta){
   if (t === "compras"){ const ms = talRows.filter(r => r.conta === "conjunta" && isSaida(r)).map(r => r.data.slice(0,7)).sort(); if (ms.length && !ms.includes(ym)) ym = ms[ms.length-1]; }
   subUlt[areaOf(t)] = t === "cat" ? "resumo" : t;
   [...$("nav").children].forEach(b => b.classList.toggle("on", areaOf(b.dataset.t) === areaOf(t)));
-  ["resumo","compras","contas","lista","hoje","tarefas","tratar","datas","gasolina","metas","mov","ativos","cartao","salario","casal","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
+  ["resumo","compras","contas","lista","hoje","tarefas","tratar","datas","gasolina","metas","mov","ativos","cartao","salario","casal","plano","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
   ecraLigado(t === "lista"); if (t === "lista") carregarLista(); if (CAS.includes(t)){ carregarCasa(); if (t === "hoje" || t === "tratar") carregarPT(); if (t === "hoje") carregarLista(); }
   render(); scrollTo(0,0);
   try { if (!daVolta && !(history.state && history.state.t === t)) history.pushState({t, s:space}, ""); } catch(e){}
@@ -2048,7 +2147,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261223154829";
+const BUILD = "20261225183635";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
