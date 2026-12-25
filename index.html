@@ -195,6 +195,10 @@ section:not([hidden]){animation:fi .22s ease-out}
 .plstep span{font-size:24px;font-weight:700}
 .plsug{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}
 .plsug button{border:0;background:none;color:var(--sx);font-weight:650;font-size:14px;white-space:nowrap}
+.mpr{align-items:center}
+.mpr input{width:84px;text-align:right;font-size:16px;font-weight:650;border:0;border-bottom:2px solid var(--gr);background:none;color:var(--tx);padding:4px 0;border-radius:0}
+.mpr .u{font-weight:650;margin-left:4px}
+.mpr .rt{display:flex;align-items:center}
 .plbtn{width:100%;margin-top:12px;border:1px solid var(--ring);background:var(--sf);color:var(--sx);border-radius:10px;padding:11px;font-weight:650;font-size:15px}
 .insMais{display:block;width:100%;border:0;background:none;color:var(--sx);font-size:14px;font-weight:600;padding:10px 0 2px;text-align:center}
 .in[hidden]{display:none}
@@ -387,8 +391,16 @@ section:not([hidden]){animation:fi .22s ease-out}
     <div class="panel" id="plCut"></div>
     <h2>Reserva de segurança</h2>
     <div class="panel" id="plRes"></div>
-    <h2>A tua parte</h2>
-    <div class="panel" id="plMine"></div>
+  </section>
+
+  <section id="t-meu" hidden>
+    <div class="panel" id="mpTop"></div>
+    <h2>Todos os meses</h2>
+    <div class="panel" id="mpFix"></div>
+    <h2>Escolhas</h2>
+    <div class="panel" id="mpEsc"></div>
+    <h2>Imprevistos</h2>
+    <div class="panel" id="mpImp"></div>
   </section>
 
   <section id="t-ativos" hidden>
@@ -626,12 +638,12 @@ window.addEventListener("error", function(e){ try{ var d=document.getElementById
 const sb = supabase.createClient("https://ehdeegnryolkfzpqymdh.supabase.co","sb_publishable_eQo1sn3lg9666qEmTQ41Ag_QQhmi_9x");
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,"0");
-const PERS = ["salario","cartao","ativos"], CONJ = ["compras","metas","casal","plano","contas"], CAS = ["hoje","lista","tarefas","tratar","datas"];
-const SEC = ["ativos","cartao","salario","casal","plano","contas","hoje","lista","tarefas","tratar","datas"];
+const PERS = ["meu","salario","cartao","ativos"], CONJ = ["compras","metas","casal","plano","contas"], CAS = ["hoje","lista","tarefas","tratar","datas"];
+const SEC = ["meu","ativos","cartao","salario","casal","plano","contas","hoje","lista","tarefas","tratar","datas"];
 const areaOf = t => CAS.includes(t) ? "cas" : "din";
 let subUlt = {din:"resumo", cas:"hoje"};
-const dinLista = () => space === "pessoal" ? ["resumo","gasolina","salario"].concat(user && user.id === "0e37b085-4016-4046-bdc6-e5a56cf832c7" ? ["cartao","ativos"] : []) : ["resumo","contas","compras","gasolina","metas","casal","plano"];
-const NOME_SEC = {resumo:"Resumo", compras:"Supermercado", gasolina:"Gasolina", metas:"Metas", casal:"Casal", plano:"Plano", contas:"Contas da casa", rel:"Relatório", salario:"Salário", cartao:"Cartão refeição", ativos:"Ativos", hoje:"Hoje", lista:"Lista", tarefas:"Tarefas", tratar:"Por tratar", datas:"Datas"};
+const dinLista = () => space === "pessoal" ? ["resumo","meu","gasolina","salario"].concat(user && user.id === "0e37b085-4016-4046-bdc6-e5a56cf832c7" ? ["cartao","ativos"] : []) : ["resumo","contas","compras","gasolina","metas","casal","plano"];
+const NOME_SEC = {resumo:"Resumo", compras:"Supermercado", gasolina:"Gasolina", metas:"Metas", casal:"Casal", plano:"Plano", meu:"O meu plano", contas:"Contas da casa", rel:"Relatório", salario:"Salário", cartao:"Cartão refeição", ativos:"Ativos", hoje:"Hoje", lista:"Lista", tarefas:"Tarefas", tratar:"Por tratar", datas:"Datas"};
 const eur = n => Number(n).toLocaleString("pt-PT",{style:"currency",currency:"EUR",useGrouping:"always"});
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num = r => Number(r.valor);
@@ -953,10 +965,10 @@ $("csSeg").onclick = e => { const b = e.target.closest("[data-cp]"); if (!b) ret
 
 
 /* ---------- plano ---------- */
-let plC = Number(store.get("plano.c")) || 1000, plCut = 0, plTim = 0, plCfg = false;
+let plC = Number(store.get("plano.c")) || 800, plCut = 0, plTim = 0, plCfg = false;
 async function plCarregar(){
   plCfg = true;
-  try { const {data} = await sb.from("casa_config").select("v").eq("k","plano.contrib").maybeSingle(); if (data && Number(data.v) > 0 && Number(data.v) !== plC){ plC = Number(data.v); store.set("plano.c", plC); if (tab === "plano") planoVista(); } } catch(e){}
+  try { const {data} = await sb.from("casa_config").select("v").eq("k","plano.contrib").maybeSingle(); if (data && Number(data.v) > 0 && Number(data.v) !== plC){ plC = Number(data.v); store.set("plano.c", plC); if (tab === "plano") planoVista(); if (tab === "meu") meuVista(); } } catch(e){}
 }
 function plGuarda(){
   store.set("plano.c", plC); clearTimeout(plTim);
@@ -983,7 +995,7 @@ function planoVista(){
   if (tab !== "plano") return;
   if (!plCfg) plCarregar();
   const K = custoCasa();
-  if (!K){ ["plTop","plCut","plRes"].forEach(i => $(i).innerHTML = '<div class="empty">Ainda não há dados da conta conjunta para planear.</div>'); $("plMine").innerHTML = ""; return; }
+  if (!K){ ["plTop","plCut","plRes"].forEach(i => $(i).innerHTML = '<div class="empty">Ainda não há dados da conta conjunta para planear.</div>'); return; }
   const poup = K.resto * plCut/100, custo = K.media - poup, entra = plC*2, sobra = entra - custo, sug = Math.ceil(K.media*1.1/2/10)*10;
   const tone = sobra >= 0 ? "good" : "bad";
   const h0 = shift(hoje().slice(0,7), -12), h1 = hoje().slice(0,7), CT = rows.filter(r => r.conta === "conjunta" && r.categoria === CONTRIB && r.data.slice(0,7) >= h0 && r.data.slice(0,7) < h1);
@@ -1011,13 +1023,6 @@ function planoVista(){
       + (falta > 0 && !tem ? `<button class="plbtn" id="plMeta">Criar a meta "Reserva da casa"</button>` : "");
     csRes = {alvo, mes, sd};
   }
-  const me = user ? rows.filter(r => r.conta === "pessoal" && r.dono === user.id && !neutro(r)) : [], ag = hoje().slice(0,7), m3 = [...new Set(me.map(r => r.data.slice(0,7)))].filter(m => m < ag).sort().slice(-3);
-  if (!m3.length){ $("plMine").innerHTML = '<div class="empty">Ainda não há meses completos na tua conta pessoal.</div>'; return; }
-  const sm = new Set(m3), dm = me.filter(r => sm.has(r.data.slice(0,7))), en = soma(dm.filter(r => !isSaida(r)))/m3.length, sa = soma(dm.filter(isSaida))/m3.length, livre = en - sa - plC;
-  $("plMine").innerHTML = `<div class="mut" style="font-size:13px">Depois de enviares ${eur(plC)} para a casa, ficam para ti por mês</div>
-    <div class="hero" style="font-size:34px;color:var(--${livre >= 0 ? "good" : "bad"})">${eurS(livre)}</div>
-    <div class="stats"><div><b>${eur(en)}</b><span>entra</span></div><div><b>${eur(sa)}</b><span>gastas</span></div><div><b>${eur(plC)}</b><span>para a casa</span></div></div>
-    <div class="sub2" style="margin-top:10px">Média de ${m3.length} ${m3.length === 1 ? "mês" : "meses"} da tua conta pessoal (${mesCurto(m3[0])}${m3.length > 1 ? " a " + mesCurto(m3[m3.length-1]) : ""}). Só tu vês este bloco.</div>`;
 }
 let csRes = null;
 $("t-plano").addEventListener("click", async e => {
@@ -1032,6 +1037,46 @@ $("t-plano").addEventListener("click", async e => {
   }
 });
 $("t-plano").addEventListener("change", e => { if (e.target.id !== "plIn") return; plC = Math.max(0, Math.round(Number(String(e.target.value).replace(",", ".")) || 0)); plGuarda(); planoVista(); });
+
+
+/* ---------- o meu plano (pessoal) ---------- */
+const MP_FIX = ["Ginásio","Contas fixas","Transportes"], MP_ESC = ["Restaurantes e takeaway","Cuidado pessoal","Supermercado","Tabaco","Transferências MB Way","Prozis","Lazer","Futebol","Traquinices"], MP_NOME = {"Contas fixas":"Subscrições e contas","Transportes":"Gasolina e transportes","Supermercado":"Supermercado (passa para a conta conjunta)"};
+let mp = {lim:{}, imp:100}, mpCfg = false, mpTim = 0;
+async function mpCarregar(){
+  mpCfg = true;
+  try { const {data} = await sb.from("plano_pessoal").select("dados").maybeSingle(); if (data && data.dados){ mp = {lim:{}, imp:100, ...data.dados}; if (tab === "meu") meuVista(); } } catch(e){}
+}
+function mpGuarda(){
+  clearTimeout(mpTim);
+  mpTim = setTimeout(async () => { try { await sb.from("plano_pessoal").upsert({dono:user.id, dados:mp, atualizado:new Date().toISOString()}); } catch(e){} }, 600);
+}
+function meuVista(){
+  if (tab !== "meu" || !user) return;
+  if (!mpCfg) mpCarregar(); if (!plCfg) plCarregar();
+  const me = rows.filter(r => r.conta === "pessoal" && r.dono === user.id && !neutro(r)), ag = hoje().slice(0,7), m3 = [...new Set(me.map(r => r.data.slice(0,7)))].filter(m => m < ag).sort().slice(-3), n = m3.length;
+  if (!n){ ["mpFix","mpEsc","mpImp"].forEach(i => $(i).innerHTML = ""); $("mpTop").innerHTML = '<div class="empty">Ainda não há meses completos na tua conta pessoal.</div>'; return; }
+  const sm = new Set(m3), dm = me.filter(r => sm.has(r.data.slice(0,7))), sai = dm.filter(isSaida), cat = por(sai,"categoria"), av = c => (cat[c]||0)/n, en = soma(dm.filter(r => !isSaida(r)))/n;
+  const lim = (c, d) => mp.lim[c] != null ? Number(mp.lim[c]) : d, def = c => c === "Supermercado" ? 0 : Math.round(av(c));
+  const casa = plC, fix = MP_FIX.reduce((a,c) => a + lim(c, def(c)), 0), escT = MP_ESC.reduce((a,c) => a + lim(c, def(c)), 0), imp = Number(mp.imp), gastos = casa + fix + escT + imp, sobra = en - gastos;
+  const outros = ordena(cat).filter(([c]) => ![...MP_FIX, ...MP_ESC].includes(c)), impMed = outros.reduce((a,[,v]) => a + v, 0)/n;
+  const hoje3 = en - casa - MP_FIX.reduce((a,c) => a + av(c), 0) - MP_ESC.filter(c => c !== "Supermercado").reduce((a,c) => a + av(c), 0) - impMed, tone = sobra >= 0 ? "good" : "bad";
+  $("mpTop").innerHTML = `<div class="mut" style="font-size:13px">${sobra >= 0 ? "Sobra por mês para poupar" : "Falta por mês"}</div>
+    <div class="hero" style="color:var(--${tone})">${eurS(sobra)}</div>
+    <div class="delta"><span class="mut">${eur(sobra*12)} por ano com os limites que definiste em baixo</span></div>
+    <div class="stats"><div><b>${eur(en)}</b><span>entra</span></div><div><b>${eur(gastos)}</b><span>planeado</span></div><div><b>${eurS(hoje3)}</b><span>como há ${n} ${n === 1 ? "mês" : "meses"}</span></div></div>
+    <div class="sub2" style="margin-top:10px">O que entra é a média de ${n} ${n === 1 ? "mês" : "meses"} (${mesCurto(m3[0])}${n > 1 ? " a " + mesCurto(m3[n-1]) : ""}). A última coluna é o que sobraria se mantivesses os hábitos desses meses, com o supermercado já na conta conjunta. Só tu vês este ecrã.</div>`;
+  const ln = (c, v, d, lab) => `<div class="row mpr"><div>${esc(lab || MP_NOME[c] || c)}<small>média ${eur(av(c))}</small></div><div class="rt"><input data-mp="${esc(c)}" inputmode="decimal" value="${Math.round(v)}" aria-label="Limite mensal de ${esc(c)}"><span class="u">€</span></div></div>`;
+  $("mpFix").innerHTML = `<div class="row" style="border-top:0"><div>Casa (conta conjunta)<small>definido no Plano da casa</small></div><div class="v">${eur(casa)}</div></div>` + MP_FIX.map(c => ln(c, lim(c, def(c)))).join("");
+  $("mpEsc").innerHTML = MP_ESC.map((c,i) => ln(c, lim(c, def(c))).replace('class="row mpr"', 'class="row mpr"' + (i ? "" : ' style="border-top:0"'))).join("");
+  $("mpImp").innerHTML = `<div class="row mpr" style="border-top:0"><div>Verba de imprevistos<small>roupa, saúde, avarias e afins · média ${eur(impMed)}</small></div><div class="rt"><input data-mp="__imp" inputmode="decimal" value="${Math.round(imp)}" aria-label="Verba mensal de imprevistos"><span class="u">€</span></div></div>
+    <div class="sub2" style="margin-top:8px">O que não gastares desta verba conta como poupança.${outros.length ? ` Nos últimos ${n} ${n === 1 ? "mês" : "meses"}: ${outros.slice(0,3).map(([c,v]) => esc(c) + " " + eur(v/n)).join(", ")}.` : ""}</div>`;
+}
+$("t-meu").addEventListener("change", e => {
+  const k = e.target.dataset && e.target.dataset.mp; if (!k) return;
+  const v = Math.max(0, Number(String(e.target.value).replace(",", ".")) || 0);
+  if (k === "__imp") mp.imp = v; else mp.lim[k] = v;
+  mpGuarda(); meuVista();
+});
 
 /* ---------- alertas de orçamento ---------- */
 function alertas(all,orcMap){
@@ -1098,9 +1143,9 @@ let capBusy = false, capT = 0;
 new MutationObserver(() => { if (capBusy) return; clearTimeout(capT); capT = setTimeout(() => { capBusy = true; try { capIns(); } finally { setTimeout(() => { capBusy = false; }, 0); } }, 60); }).observe(document.querySelector("main"), {childList:true, subtree:true});
 function render(){
   if (tab === "metas" && semMetas()){ setTab("resumo"); return; }
-  const ini = user && user.email ? user.email[0].toUpperCase() : "P", noAt = tab === "ativos", ct = tab === "cartao", sa = tab === "salario", ca = tab === "casal" || tab === "plano", co = tab === "contas";
+  const ini = user && user.email ? user.email[0].toUpperCase() : "P", noAt = tab === "ativos", ct = tab === "cartao", sa = tab === "salario" || tab === "meu", ca = tab === "casal" || tab === "plano", co = tab === "contas";
   document.documentElement.dataset.space = noAt || ct || sa ? "pessoal" : ca || co ? "conjunta" : space;
-  $("chipNome").textContent = tab === "rel" ? "Relatório do mês" : noAt ? "Ativos" : ct ? "Cartão refeição" : sa ? "Salário" : tab === "gasolina" ? "Gasolina e gasóleo" : tab === "plano" ? "Plano mensal" : ca ? "Casal" : co ? "Contas da casa" : tab === "cat" ? (catSel || lojaSel) : space === "conjunta" ? "Conta conjunta" : "Conta pessoal";
+  $("chipNome").textContent = tab === "rel" ? "Relatório do mês" : noAt ? "Ativos" : ct ? "Cartão refeição" : sa ? (tab === "meu" ? "O meu plano" : "Salário") : tab === "gasolina" ? "Gasolina e gasóleo" : tab === "plano" ? "Plano mensal" : ca ? "Casal" : co ? "Contas da casa" : tab === "cat" ? (catSel || lojaSel) : space === "conjunta" ? "Conta conjunta" : "Conta pessoal";
   $("chipSub").textContent = noAt || ct || sa ? "Só tu vês" : tab === "plano" ? "Quanto enviar e quanto sobra" : ca ? "Conta conjunta, partilhada com a Margarida" : co ? "Renda, luz, gás, água e internet" : tab === "cat" ? (space === "conjunta" ? "Conta conjunta" : "Conta pessoal") : space === "conjunta" ? "Partilhada com a Margarida" : "Só tu vês";
   { const kA = ca || co ? "conjunta" : noAt || ct || sa || space !== "conjunta" ? "pessoal" : "conjunta"; setAv($("chipAv"), kA, kA === "pessoal" ? ini : "C"); }
   $("mesRow").hidden = noAt || sa || ca || co || tab === "gasolina" || tab === "cat" || (tab === "resumo" && per !== "mes"); $("fab").hidden = !["resumo","compras"].includes(tab) || CAS.includes(tab);
@@ -1117,7 +1162,7 @@ function render(){
   const prev = allSai.filter(r => r.data.startsWith(shift(ym,-1)));
   const prevCmp = isNow ? prev.filter(r => Number(r.data.slice(8)) <= dn) : prev;
   const orcMap = {}; if (!semMetas()) orcs.filter(o => o.conta === space).forEach(o => orcMap[o.categoria] = Number(o.valor));
-  if (per === "mes") resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap); else resumoP(all); resumoVis(all,orcMap); extraResumo(all); saldoCard(); listaVista(); casaVista(); lembCard(); alertas(all,orcMap); relatorio(all,orcMap); casalVista(); planoVista(); compras(sai,allSai); contribBox(raw); metas(sai,all,orcMap); movimentos(raw.filter(r => r.data.startsWith(ym) && r.categoria !== SUBS)); catVista(all,orcMap); cartaoVista(); contasVista(); gasVista(); salarioVista(); ativosVista(); pendentes();
+  if (per === "mes") resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap); else resumoP(all); resumoVis(all,orcMap); extraResumo(all); saldoCard(); listaVista(); casaVista(); lembCard(); alertas(all,orcMap); relatorio(all,orcMap); casalVista(); planoVista(); meuVista(); compras(sai,allSai); contribBox(raw); metas(sai,all,orcMap); movimentos(raw.filter(r => r.data.startsWith(ym) && r.categoria !== SUBS)); catVista(all,orcMap); cartaoVista(); contasVista(); gasVista(); salarioVista(); ativosVista(); pendentes();
 }
 function resumo(all,sai,ent,prevCmp,allSai,isNow,orcMap){
   const tot = soma(sai), tp = soma(prevCmp);
@@ -2056,7 +2101,7 @@ function setTab(t, daVolta){
   if (t === "compras"){ const ms = talRows.filter(r => r.conta === "conjunta" && isSaida(r)).map(r => r.data.slice(0,7)).sort(); if (ms.length && !ms.includes(ym)) ym = ms[ms.length-1]; }
   subUlt[areaOf(t)] = t === "cat" ? "resumo" : t;
   [...$("nav").children].forEach(b => b.classList.toggle("on", areaOf(b.dataset.t) === areaOf(t)));
-  ["resumo","compras","contas","lista","hoje","tarefas","tratar","datas","gasolina","metas","mov","ativos","cartao","salario","casal","plano","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
+  ["resumo","compras","contas","lista","hoje","tarefas","tratar","datas","gasolina","metas","mov","ativos","cartao","salario","meu","casal","plano","rel","cat"].forEach(x => $("t-" + x).hidden = x !== t);
   ecraLigado(t === "lista"); if (t === "lista") carregarLista(); if (CAS.includes(t)){ carregarCasa(); if (t === "hoje" || t === "tratar") carregarPT(); if (t === "hoje") carregarLista(); }
   render(); scrollTo(0,0);
   try { if (!daVolta && !(history.state && history.state.t === t)) history.pushState({t, s:space}, ""); } catch(e){}
@@ -2147,7 +2192,7 @@ $("calBtn").onclick = async () => {
   $("calUrl").value = "https://ehdeegnryolkfzpqymdh.supabase.co/functions/v1/calendario?t=" + data.v;
 };
 $("calCopia").onclick = async () => { try { await navigator.clipboard.writeText($("calUrl").value); $("calErr").textContent = "Copiada."; } catch(e){ $("calUrl").select(); $("calErr").textContent = "Seleciona e copia manualmente."; } };
-const BUILD = "20261225183635";
+const BUILD = "20261225185517";
 async function versaoNova(){
   if (BUILD === "__BUILD__" || $("novaVer")) return;
   try {
